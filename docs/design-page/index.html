@@ -78,7 +78,7 @@ footer{background:var(--deep)}
 <div class="ask">
 <div><b>Scope change (Raouf, 2026-12-03)</b>From two fixed lines to recipes: any request is composed from shared primitives and mapped onto one reviewed policy template.</div>
 <div><b>Measured</b>The real loan liquidated on 2026-12-03 for $33,234 is rescued on the fork for an all-in cost of $12,138, and an outside liquidator then fails.</div>
-<div><b>Still missing</b>The SaucerSwap reserve swap (the Hedera DeFi action), x402 data purchases and history for event triggers. The first two need testnet.</div>
+<div><b>Still missing</b>The SaucerSwap reserve swap is built and dry-run on live testnet quotes but not executed; x402 data purchases. Both need testnet.</div>
 </div>
 </div>
 </header>
@@ -101,7 +101,7 @@ footer{background:var(--deep)}
 <div class="scroll"><table class="stack">
 <thead><tr><th>Primitive</th><th>Options</th></tr></thead>
 <tbody>
-<tr><td>Trigger</td><td class="w"><code>price</code>: Pyth USDC, BTC, ETH, HBAR, SOL, EUR, GBP · <code>loan-ltv</code>: a Morpho Blue position · <code>protocol-metric</code>: Morpho utilization, DefiLlama APY or TVL · <code>evm-event</code> · <code>public-feed</code>, only with an independent attester</td></tr>
+<tr><td>Trigger</td><td class="w"><code>price</code>: Pyth USDC, BTC, ETH, HBAR, SOL, EUR, GBP · <code>loan-ltv</code>: a Morpho Blue position · <code>oracle-stale</code>: a Chainlink feed on Base going silent · <code>protocol-metric</code>: Morpho utilization, DefiLlama APY or TVL · <code>evm-event</code> · <code>public-feed</code>, only with an independent attester</td></tr>
 <tr><td>Condition</td><td class="w">above or below a threshold; spot, average over a window, or sustained for a window</td></tr>
 <tr><td>Payout</td><td class="w">fixed, linear (notional × distance from a reference), or reported loss; always capped</td></tr>
 <tr><td>Cap, term</td><td class="w">USD cover and days; the reserve is HBAR, scaled as play money on screen</td></tr>
@@ -147,10 +147,10 @@ footer{background:var(--deep)}
 </div></section>
 
 <section class="band alt" id="demo"><div class="in">
-<h2>One deep case, nine requests at once, one claim paid</h2>
+<h2>One deep case, ten requests at once, one claim paid</h2>
 <div class="req">
 <article><q>My principal borrows about 758k USDC on Morpho Blue on Base against 17.3 cbBTC. Cover the loan against liquidation for 7 days.</q><p class="v y">Written: $33,266 for about $2,000</p><p>The agent reads the loan on-chain (79.92% LTV), prices the gap (BTC −7% inside an hour: 49 of 1,791 weekly windows since 2022), and quotes. The buyer pays over x402. Then 213 real Chainlink rounds replay on the fork. At 09:39:48 the keeper sells 7.20 cbBTC over two Uniswap v3 pools, and LTV drops from 81.16% to 70.00%. The borrower's measured all-in cost is <b>$12,138</b>, against the <b>$33,234</b> penalty paid on mainnet at 12:55:28. At that moment the loan sits at 74.29%, and an outside liquidator gets “position is healthy”.</p></article>
-<article><q>Nine buyers at once.</q><p class="v y">Five written, four refused</p><p>Written: a DAO's USDC depeg ($100k, cut to the cap); EUR/USD payroll, Morpho withdrawals frozen 6h, and stETH APY under 2% (each composed, $2,500); ETH under $1,300 (quoted at 27.7%, and the buyer walks away). Refused: startup failing; hot wallet hack; a month-old token (no history); rainfall from the co-op's own gauge (the buyer would be the sole judge).</p></article>
+<article><q>Ten buyers at once.</q><p class="v y">Six quoted, four refused</p><p>Written: a DAO's USDC depeg ($100k, cut to the cap); EUR/USD payroll, Morpho withdrawals frozen 6h, and stETH APY under 2% (each composed, $2,500). Quoted, then declined by the buyer on price: ETH under $1,300 (about 28%), and Chainlink BTC/USD on Base silent for more than 45 minutes. That last one is backtested on all 255,430 rounds of the feed: 2 real stalls, 12–13%. Refused: startup failing; hot wallet hack; a month-old token (no history); rainfall from the co-op's own gauge (the buyer would be the sole judge). Counter-offer amounts are clamped by code to what the book can take.</p></article>
 <article><q>Pay the depeg claim.</q><p class="v y">Paid and logged</p><p>The USDC closes of 2023-03-11 (the SVB weekend) are replayed into the feed inside the term. The policy verifies 5 readings, averages 0.9254 against a 0.97 trigger, pays the buyer, and logs “settled”. That is one clean settlement on the recipe's track record.</p></article>
 </div>
 <p class="small mute">The screen is one console. The left column shows the loan's LTV chart against the 80% and 86% lines, the mainnet loss next to the rescue cost, and the keeper feed. The middle column has a lane per request, with every check, receipt and quote card. The right column streams the HCS log with explorer links.</p>
@@ -172,8 +172,8 @@ footer{background:var(--deep)}
 <section class="band alt" id="missing"><div class="in">
 <h2>Not built yet</h2>
 <ol class="risks">
-<li><b>The Hedera DeFi action.</b> The plan is that the model splits the reserve and swaps on SaucerSwap testnet. That needs a testnet account. Today the agent's actions on Hedera are premiums, policy deposits and payouts.</li>
-<li><b>Event and off-chain feed triggers have no history.</b> <code>evm-event</code> (pause, stale oracle, governance change) and <code>public-feed</code> are parsed and checked, then refused at “data to price it”. Liquidation is covered through <code>loan-ltv</code>.</li>
+<li><b>The Hedera DeFi action is prepared, not executed.</b> The model proposes the reserve's USDC share and code caps it by live price impact. The swap targets SaucerSwap V2 WHBAR/USDC (0.0.5449, pool 0.0.9283328: 7,905 WHBAR + 29,120 USDC). A read-only dry run on testnet quotes 176 HBAR → 403 USDC. Executing it needs the testnet account.</li>
+<li><b>Pause and governance events and off-chain feeds have no history.</b> They are parsed and checked, then refused at “data to price it”. Stale Chainlink feeds (<code>oracle-stale</code>) are built and backtested from the feed's own rounds.</li>
 <li><b>Research bought over x402</b> from third-party sellers. Every source in use is free.</li>
 <li><b>Base Sepolia.</b> The rescue runs on the mainnet fork only.</li>
 <li><b>Uniswap v4.</b> The rescue uses the two Uniswap v3 cbBTC/USDC pools on Base; v4 pools were not evaluated. The vendored hops support v4, but v4 is not exercised.</li>
@@ -196,7 +196,7 @@ footer{background:var(--deep)}
 <section class="band alt" id="risks"><div class="in">
 <h2>Six risks, ranked</h2>
 <ol class="risks">
-<li><b>Hedera prize fit.</b> Without the SaucerSwap swap, the “DeFi action on Hedera” rests on deposits and payouts made by contract.</li>
+<li><b>Hedera prize fit.</b> The SaucerSwap swap has not executed yet, and the testnet pool is shallow (about 180 HBAR within 2%). Until it runs, the “DeFi action on Hedera” rests on deposits and payouts made by contract.</li>
 <li><b>It all runs locally today.</b> There are no HashScan or Basescan links until testnet.</li>
 <li><b>Composed recipes are priced on short histories.</b> Mitigation: a 1.5× minimum loading and the $2,500 cap. The quote says so.</li>
 <li><b>Model variance.</b> On the same request the loading moves by about ±0.2× between runs. The floor does not.</li>
