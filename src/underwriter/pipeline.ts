@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { ask } from "../model/index.js";
 import { Intake, INTAKE_SYSTEM, intakePrompt, Loading, LOADING_SYSTEM, CounterOffer, COUNTER_SYSTEM } from "./prompts.js";
-import { COMPOSED_SEED_CAP_USD, FEEDS, recipeId, reviewedMatch, type Recipe } from "../engine/recipe.js";
+import { CHAINLINK_FEEDS, COMPOSED_SEED_CAP_USD, FEEDS, recipeId, reviewedMatch, type Recipe } from "../engine/recipe.js";
+import { chainlinkStaleness } from "../data/chainlink.js";
 import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
 import { dataExists, independentReading, lossValued, measurable, notControlled, notYetTriggered, type Check } from "../engine/checks.js";
 import { clampLoading, floorRate, pct, usd, type Floor } from "../engine/pricing.js";
@@ -155,7 +156,7 @@ export async function underwrite(buyer: string, request: string, context: Record
     const lp = await ask({
       purpose: "loading", system: LOADING_SYSTEM, schema: Loading,
       prompt: JSON.stringify({
-        request, recipe: r, product: d.product, composed: d.composed, backtest: bt, volProb, floor, basisRisk: it.basisRisk,
+        request, recipe: r, coverWrittenUsd: d.coverUsd, coverAskedUsd: r.coverUsd, product: d.product, composed: d.composed, backtest: bt, volProb, floor, basisRisk: it.basisRisk,
         loan: d.loan ? { ...d.loan, gapSeries: undefined, gapRecipe: undefined, receipts: undefined } : null,
       }),
     });
@@ -206,6 +207,9 @@ async function coverableNow() {
   }
   maxCoverUsd["protocol metric (new product)"] = Math.floor(capacity(res.usd, b, "protocol-metric", COMPOSED_SEED_CAP_USD).allowedUsd);
   maxCoverUsd["Morpho Blue loan gap"] = Math.floor(capacity(res.usd, b, "loan-ltv", 50_000).allowedUsd);
+  for (const [name, a] of Object.entries(CHAINLINK_FEEDS)) {
+    maxCoverUsd[`Chainlink ${name} stale`] = Math.floor(capacity(res.usd, b, `chainlink ${a.toLowerCase().slice(0, 10)}`, COMPOSED_SEED_CAP_USD).allowedUsd);
+  }
   return {
     feeds: Object.keys(FEEDS), pricesNow: prices, maxCoverUsd,
     notes: { "BTC/ETH": "a crash (spot, fixed payout) is a reviewed recipe; other shapes start at $2,500", "USDC/USDT": "a depeg (average, linear payout) is a reviewed recipe" },
@@ -245,6 +249,7 @@ export function family(r: Recipe): string {
   if (t.kind === "price") return t.feed ?? "price";
   if (t.kind === "loan-ltv") return `loans ${t.marketId?.slice(0, 10)}`;
   if (t.kind === "protocol-metric") return `${t.metricSource} ${(t.sourceId ?? t.marketId ?? "").slice(0, 10)}`;
+  if (t.kind === "oracle-stale") return `chainlink ${t.contract?.toLowerCase().slice(0, 10)}`;
   return t.kind;
 }
 
@@ -299,6 +304,17 @@ async function research(r: Recipe, context: Record<string, unknown> | undefined,
     else s = await llamaPool(t.sourceId!, t.metric === "tvlUsd" ? "tvlUsd" : "apy");
     note(s);
     return { receipts: [s.receipt], series: s, years: years(s), minYears: 0.9, sourceName: s.receipt.source, volProb: null, note: "protocol metrics have short histories: the loading carries the rest" };
+  }
+
+  if (t.kind === "oracle-stale") {
+    const s = await chainlinkStaleness(t.contract as `0x${string}`);
+    note(s);
+    const nowMin = (Date.now() / 1000 - s.info.lastUpdate) / 60;
+    step("research", `${s.info.description}: ${s.rounds.toLocaleString("en-US")} rounds since ${s.receipt.from?.slice(0, 10)}; longest silence ${s.maxGapMin} min; last update ${nowMin.toFixed(0)} min ago`);
+    return {
+      receipts: [s.receipt], series: s, years: years(s), minYears: 1, sourceName: s.receipt.source, volProb: null,
+      note: "every round of the feed since its first phase: staleness is the feed's own history, not a model",
+    };
   }
 
   if (t.kind === "loan-ltv") {
