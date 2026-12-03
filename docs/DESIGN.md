@@ -64,7 +64,7 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
      - EUR/USD payroll, composed, $2,500.
      - Morpho utilization stuck at 100% for 6h, composed, $2,500.
      - Lido stETH APY under 2%, composed, $2,500.
-     - ETH under $1,300 in 14 days: quoted at 27.7–28.6%, and the buyer walks away.
+     - ETH under $1,300 in 14 days: quoted at 27.5–28.6% across runs, and the buyer walks away.
      - Chainlink BTC/USD on Base silent for more than 45 minutes in 30 days, composed. The backtest covers every one of the feed's 255,430 rounds since 2024-04: 2 real stalls (77 and 47.5 minutes) put 60 of 931 windows over the threshold. Quoted $2,500 for about $300 (12–13%), and the buyer walks away on price.
    - Refused, with the check named, and a counter-offer whose amount code clamps to what that family can take today:
      - startup failing;

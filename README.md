@@ -86,12 +86,21 @@ Needs Node 22, Foundry, Docker, and the `claude` CLI logged in (or `ANTHROPIC_AP
 
 ```sh
 npm install
-npm run build:contracts
-npx @hashgraph/hedera-local start -d      # Hedera local node: relay :7546, mirror :5551, explorer :8090
-npm run setup                             # topic, policy NFT, factory, MockPyth, seed caps, buyer accounts
-BASE_RPC_URL=<archive RPC for Base> npm run server
-open http://localhost:4402
+echo 'BASE_RPC_URL=<archive RPC for Base>' >> .env
+npm run demo          # Hedera local node, setup if needed, contracts, server; then open http://localhost:4402
 ```
+
+`npm run demo` does each step only when it is needed:
+- it starts the Hedera local node (relay :7546, mirror :5551, explorer :8090), or reuses a running one;
+- it runs setup (topic, policy NFT, factory, MockPyth, seed caps, buyer accounts) when the node lacks the deployment;
+- it builds the contracts if they are missing;
+- it starts the server.
+
+Ctrl-C stops the server and the node. Add `-- --keep` to leave the node running; `npm run demo:down` stops it.
+
+Two machine quirks are handled for you:
+- The node's package is copied to the system temp folder, because Docker Desktop on macOS cannot mount folders under `~/Documents`.
+- If another Docker network already uses `172.27.0.0/16`, the node moves to `10.77.0.0/16`.
 
 The console has four buttons: the loan request, the crash replay, the board of ten requests, and the depeg claim. `npm run ask -- <buyer>` underwrites one request in the terminal. `npm run replay` runs the loan rescue alone.
 
