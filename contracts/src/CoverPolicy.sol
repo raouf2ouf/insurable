@@ -3,6 +3,11 @@ pragma solidity 0.8.28;
 
 import {IPyth, PythStructs} from "./interfaces/IPythMin.sol";
 
+/// The factory frees the policy's cap from its family's open exposure once the policy has paid or closed.
+interface IFactoryRelease {
+    function release() external;
+}
+
 /**
  * The one reviewed policy template. Every policy the agent writes, from any recipe, is an EIP-1167 clone of this contract with its
  * own parameters: the model chooses parameters, never code. Each policy holds its own maximum payout from the moment it exists
@@ -54,6 +59,8 @@ contract CoverPolicy {
         address pyth; // PythPrice: the Pyth contract
     }
 
+    uint256 public constant CLAIM_GRACE = 3 days; // after the term, the buyer still has this long to prove a trigger inside it
+
     address public factory;
     address public agent; // gets the reserve back after expiry
     bool public settled;
@@ -96,6 +103,7 @@ contract CoverPolicy {
         Terms memory t = _t;
         if (t.kind != Kind.PythPrice) revert NotAllowed();
         if (settled) revert AlreadySettled();
+        if (block.timestamp > t.end + CLAIM_GRACE) revert OutsideTerm(); // readings must still lie inside the term (Pyth checks)
         if (updates.length < t.minSamples || updates.length == 0) revert BadSamples();
         (int256 avg, uint256 feePaid) = _average(t, updates);
         if (!_met(t.cmp, avg, t.threshold)) revert ConditionNotMet(avg, t.threshold);
@@ -139,7 +147,7 @@ contract CoverPolicy {
         Terms memory t = _t;
         if (t.kind != Kind.Attested || msg.sender != t.attester) revert NotAllowed();
         if (settled) revert AlreadySettled();
-        if (block.timestamp < t.start || block.timestamp > t.end + 3 days) revert OutsideTerm();
+        if (block.timestamp < t.start || block.timestamp > t.end + CLAIM_GRACE) revert OutsideTerm();
         if (!_met(t.cmp, reading, t.threshold)) revert ConditionNotMet(reading, t.threshold);
         _pay(t, reading, lossAmount, evidence, 0);
     }
@@ -168,16 +176,20 @@ contract CoverPolicy {
         _send(t.buyer, amount);
         emit Paid(t.buyer, amount, reading, evidence);
         _send(agent, address(this).balance - change);
+        IFactoryRelease(factory).release();
     }
 
-    /// After the term (plus three days for attested claims), the reserve returns to the agent.
+    /// After the term plus the claim grace, the reserve returns to the agent. Same grace for every kind: a Pyth claim with readings
+    /// from the term's last hours must not be front-run by a close at end + 1 second.
     function close() external {
         Terms memory t = _t;
-        if (block.timestamp <= t.end + (t.kind == Kind.Attested ? 3 days : 0)) revert StillOpen();
+        if (settled) revert AlreadySettled();
+        if (block.timestamp <= t.end + CLAIM_GRACE) revert StillOpen();
         settled = true;
         uint256 bal = address(this).balance;
         _send(agent, bal);
         emit Closed(bal);
+        IFactoryRelease(factory).release();
     }
 
     function _send(address to, uint256 amount) private {

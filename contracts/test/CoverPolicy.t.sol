@@ -24,6 +24,8 @@ contract CoverPolicyTest is Test {
         vm.deal(agent, 1000 ether);
         vm.prank(agent);
         factory.setRecipeCap(RECIPE, 100 ether, "seed capacity");
+        vm.prank(agent);
+        factory.setFamily(RECIPE, keccak256("USDC/USD"), 400 ether);
     }
 
     function _depegTerms() internal view returns (CoverPolicy.Terms memory t) {
@@ -178,10 +180,65 @@ contract CoverPolicyTest is Test {
         CoverPolicy p = _write(_depegTerms());
         vm.expectRevert(CoverPolicy.StillOpen.selector);
         p.close();
-        vm.warp(t0 + 31 days);
+        vm.warp(t0 + 31 days); // a day after the term: still inside the claim grace
+        vm.expectRevert(CoverPolicy.StillOpen.selector);
+        p.close();
+        vm.warp(t0 + 33 days + 1);
         uint256 before = agent.balance;
         p.close();
         assertEq(agent.balance - before, 50 ether);
+        assertEq(factory.familyOpen(keccak256("USDC/USD")), 0, "closing frees the family's exposure");
+        vm.expectRevert(CoverPolicy.AlreadySettled.selector);
+        p.close();
+    }
+
+    /// Regression (found by the round-4 review): a depeg in the term's last hour used to be claimable only until a close at
+    /// end + 1 second, which anyone, the agent included, could call first and take the reserve back.
+    function test_pyth_claim_after_term_cannot_be_front_run_by_close() public {
+        CoverPolicy p = _write(_depegTerms());
+        uint64 end = t0 + 30 days;
+        bytes[] memory u = _updates(_prices(0.95e8, 0.94e8, 0.93e8, 0.94e8, 0.95e8), end - 3600, 900); // the term's last hour
+        vm.warp(end + 1);
+        vm.expectRevert(CoverPolicy.StillOpen.selector);
+        p.close();
+        p.claimWithPyth{value: 5}(u);
+        assertGt(buyer.balance, 0, "the buyer is paid");
+        assertEq(factory.familyOpen(keccak256("USDC/USD")), 0, "paying frees the family's exposure");
+        vm.warp(end + 3 days + 1);
+        vm.expectRevert(CoverPolicy.AlreadySettled.selector);
+        p.close();
+    }
+
+    function test_pyth_claim_closes_with_the_grace() public {
+        CoverPolicy p = _write(_depegTerms());
+        uint64 end = t0 + 30 days;
+        bytes[] memory u = _updates(_prices(0.95e8, 0.94e8, 0.93e8, 0.94e8, 0.95e8), end - 3600, 900);
+        vm.warp(end + 3 days + 1);
+        vm.expectRevert(CoverPolicy.OutsideTerm.selector);
+        p.claimWithPyth{value: 5}(u);
+    }
+
+    function test_family_cap_is_enforced_on_chain() public {
+        vm.prank(agent);
+        factory.setFamily(RECIPE, keccak256("USDC/USD"), 120 ether);
+        _write(_depegTerms()); // 50 open
+        CoverPolicy.Terms memory t = _depegTerms();
+        t.policySerial = 2;
+        _write(t); // 100 open
+        t.policySerial = 3;
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(CoverFactory.OverFamilyCapacity.selector, 100 ether, 50 ether, 120 ether));
+        factory.write{value: 50 ether}(t);
+    }
+
+    function test_recipe_without_family_cannot_be_written() public {
+        CoverPolicy.Terms memory t = _depegTerms();
+        t.recipeId = keccak256("no family");
+        vm.startPrank(agent);
+        factory.setRecipeCap(t.recipeId, 100 ether, "seed");
+        vm.expectRevert(CoverFactory.NoFamily.selector);
+        factory.write{value: 50 ether}(t);
+        vm.stopPrank();
     }
 
     function test_template_and_instances_cannot_be_reinitialized() public {
