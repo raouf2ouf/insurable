@@ -1,0 +1,152 @@
+// Turning a paid quote into a policy. Every money path here is a reviewed contract call with parameters; nothing the model wrote runs.
+import { createHash } from "node:crypto";
+import { parseAbi, type Hex } from "viem";
+import type { Client } from "@hiero-ledger/sdk";
+import { config } from "../config.js";
+import { party } from "../hedera/accounts.js";
+import { clientFor, logToHcs, mintPolicy, sendNft, type Logged } from "../hedera/client.js";
+import { loadDeployment } from "../hedera/deployments.js";
+import { artifact, hederaClients, WEIBAR_PER_TINYBAR } from "../evm/chains.js";
+import { FEEDS } from "../engine/recipe.js";
+import { book, saveBook, usdToHbar, type BoundPolicy } from "./book.js";
+import { family, type Decision } from "./pipeline.js";
+import { publish } from "../bus.js";
+
+let agentClient: Client | null = null;
+export function agentHedera(): Client {
+  if (!agentClient) {
+    const a = party("agent");
+    agentClient = clientFor(a.id, a.key);
+  }
+  return agentClient;
+}
+
+/** The decision log: every quote, refusal, bind, rescue and payout, as a compact JSON message on HCS. */
+export async function hcs(lane: string, entry: Record<string, unknown>): Promise<Logged> {
+  const l = await logToHcs(agentHedera(), loadDeployment().topic, entry);
+  publish({ lane, kind: "hcs", title: `HCS #${l.sequence}: ${entry.t}`, link: l.link, chain: "hedera", detail: entry });
+  return l;
+}
+
+export function decisionDigest(d: Decision): string {
+  const { steps, ...rest } = d;
+  void steps;
+  return createHash("sha256").update(JSON.stringify(rest)).digest("hex");
+}
+
+export async function logDecision(d: Decision): Promise<Logged> {
+  const base = { q: d.id, buyer: d.buyer, sha256: decisionDigest(d), checks: Object.fromEntries(d.checks.map((c) => [c.name, c.pass])) };
+  if (d.verdict === "quote") {
+    return hcs(d.buyer, {
+      t: "quote", ...base, product: d.product, recipeId: d.recipeId, composed: d.composed, coverUsd: Math.round(d.coverUsd!), premiumUsd: Math.round(d.premiumUsd! * 100) / 100,
+      floor: Number(d.floor!.rate.toFixed(5)), loading: d.loading!.applied, backtest: d.backtest && `${d.backtest.hits}/${d.backtest.windows}`, term: d.recipe!.termDays,
+    });
+  }
+  return hcs(d.buyer, { t: "refused", ...base, failed: d.checks.filter((c) => !c.pass).map((c) => c.name) });
+}
+
+const toTinybar = (hbar: number) => BigInt(Math.max(1, Math.round(hbar * 1e8)));
+
+/** The premium the buyer pays over x402, in tinybars (scaled play money on local and testnet). */
+export async function premiumTinybars(d: Decision): Promise<bigint> {
+  return toTinybar(await usdToHbar(d.premiumUsd!));
+}
+
+const FACTORY_ABI = parseAbi([
+  "function recipeCap(bytes32) view returns (uint256)",
+  "function setRecipeCap(bytes32 recipeId, uint256 cap, string reason)",
+  "event PolicyWritten(address indexed policy, bytes32 indexed recipeId, uint64 indexed policySerial, address buyer, uint256 cap)",
+]);
+
+function terms(d: Decision, serial: number, buyerEvm: Hex, capTinybar: bigint, notionalTinybar: bigint, now: number) {
+  const r = d.recipe!;
+  const dep = loadDeployment();
+  const t = r.trigger;
+  const price = t.kind === "price";
+  const expo = price ? -8 : t.kind === "protocol-metric" && t.metric === "utilization" ? -4 : -2;
+  const scale = 10 ** -expo;
+  // loan gap: the reading is the LTV at liquidation in %, the threshold is the LLTV
+  return {
+    kind: price ? 0 : 1,
+    cmp: r.condition.cmp === "below" ? 0 : 1,
+    payout: r.payout.kind === "fixed" ? 0 : r.payout.kind === "linear" ? 1 : 2,
+    expo,
+    threshold: BigInt(Math.round(r.condition.threshold * scale)),
+    ref: BigInt(Math.round((r.payout.ref ?? 0) * scale)),
+    windowSecs: price && r.condition.mode === "average" ? Math.round(r.condition.windowHours * 3600) : 0,
+    minSamples: price && r.condition.mode === "average" ? Math.max(2, Math.round(r.condition.windowHours * 4)) : 1,
+    start: BigInt(now),
+    end: BigInt(now + Math.round(r.termDays * 86400)),
+    notional: notionalTinybar,
+    cap: capTinybar,
+    feedId: (price ? FEEDS[t.feed!].pythId : `0x${"00".repeat(32)}`) as Hex,
+    recipeId: d.recipeId!,
+    policySerial: BigInt(serial),
+    buyer: buyerEvm,
+    attester: (price ? "0x0000000000000000000000000000000000000000" : party("keeper").evm) as Hex,
+    pyth: (price ? dep.pyth : "0x0000000000000000000000000000000000000000") as Hex,
+  };
+}
+
+export interface Bound {
+  policy: BoundPolicy;
+  links: { label: string; url: string; chain: string }[];
+}
+
+export async function bind(d: Decision, x402: { txId?: string; payer: string }): Promise<Bound> {
+  if (d.verdict !== "quote") throw new Error("only a quote can be bound");
+  const dep = loadDeployment();
+  const agent = party("agent");
+  const buyerAcct = dep.buyers[d.buyer];
+  if (!buyerAcct) throw new Error(`no Hedera account for buyer ${d.buyer}`);
+  const links: Bound["links"] = [];
+  const lane = d.buyer;
+
+  // 1. the policy NFT (HTS), minted to the agent's treasury then sent to the buyer
+  const minted = await mintPolicy(agentHedera(), dep.policyToken, `uw:${d.id}`);
+  publish({ lane, kind: "bind", title: `HTS policy NFT ${dep.policyToken} #${minted.serial} minted`, link: minted.link, chain: "hedera" });
+  links.push({ label: `policy NFT #${minted.serial}`, url: minted.link, chain: "hedera" });
+
+  // 2. the policy contract: a clone of the reviewed template, holding its whole cap
+  const capHbar = await usdToHbar(d.coverUsd!);
+  const capTinybar = toTinybar(capHbar);
+  const notionalTinybar = toTinybar(await usdToHbar(d.recipe!.notionalUsd ?? d.coverUsd!));
+  const { pub, wallet } = hederaClients(agent.key as Hex);
+  const onchainCap = (await pub.readContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "recipeCap", args: [d.recipeId!] })) as bigint;
+  const allowed = toTinybar(await usdToHbar(d.capacity!.allowedUsd));
+  if (onchainCap < capTinybar) {
+    // the capacity the code computed (reviewed seed, or composed seed x 2^clean settlements from HCS) goes on chain before the write
+    const h = await wallet.writeContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "setRecipeCap", args: [d.recipeId!, allowed > capTinybar ? allowed : capTinybar, d.capacity!.binding], chain: null });
+    await pub.waitForTransactionReceipt({ hash: h });
+    publish({ lane, kind: "bind", title: `recipe capacity set on chain: ${d.capacity!.binding}`, link: hederaEvmLink(h), chain: "hedera" });
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const tm = terms(d, minted.serial, buyerAcct.evm, capTinybar, notionalTinybar, now);
+  const f = artifact("CoverFactory");
+  const sim = await pub.simulateContract({ account: wallet.account, address: dep.factory, abi: f.abi, functionName: "write", args: [tm], value: capTinybar * WEIBAR_PER_TINYBAR, gas: 1_500_000n });
+  const hash = await wallet.writeContract({ ...(sim.request as object), chain: null } as never);
+  const rc = await pub.waitForTransactionReceipt({ hash });
+  if (rc.status !== "success") throw new Error(`factory.write reverted: ${hash}`);
+  const policyAddr = sim.result as Hex;
+  publish({ lane, kind: "bind", title: `policy ${short(policyAddr)} written from the reviewed template, holding ${capHbar.toFixed(2)} HBAR`, link: hederaEvmLink(hash), chain: "hedera" });
+  links.push({ label: `policy contract ${short(policyAddr)}`, url: config.hedera.explorer("contract", policyAddr), chain: "hedera" });
+
+  const sent = await sendNft(agentHedera(), dep.policyToken, minted.serial, agent.id, buyerAcct.id);
+  publish({ lane, kind: "bind", title: `policy NFT #${minted.serial} sent to ${buyerAcct.id}`, link: sent.link, chain: "hedera" });
+
+  const policy: BoundPolicy = {
+    quoteId: d.id, buyer: d.buyer, serial: minted.serial, contract: policyAddr, title: d.recipe!.title, recipeId: d.recipeId!, family: family(d.recipe!),
+    coverUsd: d.coverUsd!, premiumUsd: d.premiumUsd!, capHbar, status: "active", boundAt: new Date(now * 1000).toISOString(), endsAt: new Date((now + d.recipe!.termDays * 86400) * 1000).toISOString(),
+  };
+  const b = await book();
+  b.push(policy);
+  await saveBook(b);
+  const l = await hcs(lane, { t: "bound", q: d.id, serial: minted.serial, policy: policyAddr, recipeId: d.recipeId, capHbar: Number(capHbar.toFixed(4)), x402: x402.txId ?? null, payer: x402.payer });
+  links.push({ label: `HCS #${l.sequence} bound`, url: l.link, chain: "hedera" });
+  return { policy, links };
+}
+
+export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+export function hederaEvmLink(hash: string) {
+  return config.network === "local" ? `http://localhost:8090/#/devnet/transaction/${hash}` : `https://hashscan.io/testnet/transaction/${hash}`;
+}

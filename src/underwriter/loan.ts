@@ -99,15 +99,22 @@ export async function researchLoan(r: Recipe, context: Record<string, unknown> |
   const btc = await binance("BTCUSDT", "1h", Date.parse("2018-01-01") / 1000);
   receipts.push(btc.receipt);
   const pts = btc.points;
-  const drops = pts.slice(1).map((p, i) => ({ t: p.t, v: (pts[i].v - (p.lo ?? p.v)) / pts[i].v }));
+  const allDrops = pts.slice(1).map((p, i) => ({ t: p.t, v: (pts[i].v - (p.lo ?? p.v)) / pts[i].v }));
+  // regime: price the gap on the last four years; say how different the earlier years were
+  const since = Date.parse("2022-01-01") / 1000;
+  const drops = allDrops.filter((p) => p.t >= since);
+  const before = allDrops.filter((p) => p.t < since);
+  const n = (xs: { v: number }[]) => xs.filter((p) => p.v > 1 - RESCUE.triggerLtv / onchain.lltv).length;
+  const perYear = (xs: { t: number }[], k: number) => (xs.length ? (k / (xs.length / 8766)).toFixed(1) : "0");
   const gapSeries: Series = { points: drops, resolutionSecs: 3600, receipt: btc.receipt };
+  const regimeNote = `hours with a ${pct(1 - RESCUE.triggerLtv / onchain.lltv)} drop: ${perYear(drops, n(drops))}/year since 2022 vs ${perYear(before, n(before))}/year in 2018-2021; priced on 2022 onward`;
   const gapRecipe: Recipe = { ...r, condition: { cmp: "above", threshold: gapDrop, mode: "spot", windowHours: 1 }, payout: { kind: "fixed", ref: null }, coverUsd: penaltyUsd };
   step("research", `gap = BTC falling ${pct(gapDrop)} inside one hour (80% to ${onchain.lltv}% LTV); liquidation penalty ${usd(penaltyUsd)} (LIF ${lif.toFixed(4)})`);
 
   return {
     chainId, marketId, borrower, block: onchain.block, rpc: config.evm.name, debtUsd, collateral, collateralSymbol: m.info.collateral, price,
     ltv: onchain.ltv, lltv: onchain.lltv, rescue: RESCUE, pRescue, penaltyUsd, priceAtTrigger, priceAtLiquidation, receipts, gapSeries, gapRecipe,
-    gapNote: "gap proxy: any hour with a BTC drop larger than the 80%-to-LLTV distance (conservative: the keeper acts within seconds)",
+    gapNote: `gap proxy: any hour with a BTC drop larger than the 80%-to-LLTV distance (conservative: the keeper acts within seconds); ${regimeNote}`,
     gapVolProb: null,
   };
 }

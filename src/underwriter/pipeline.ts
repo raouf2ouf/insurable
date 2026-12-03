@@ -100,6 +100,7 @@ export async function underwrite(buyer: string, request: string, context: Record
       const res = await research(r, context, step);
       d.research.push(...res.receipts);
       d.loan = res.loan;
+      if (res.loan) r.coverUsd = Math.round(res.loan.penaltyUsd); // the gap cover pays the penalty: code computes it, not the model
       const dc = dataExists(res.series?.points.length ?? 0, res.years, res.minYears, res.sourceName);
       checks.push(dc);
       step("check", `${dc.pass ? "pass" : "FAIL"}: ${dc.name}`, dc);
@@ -153,7 +154,10 @@ export async function underwrite(buyer: string, request: string, context: Record
     step("price", `floor ${pct(floor.rate)} of cover`, floor);
     const lp = await ask({
       purpose: "loading", system: LOADING_SYSTEM, schema: Loading,
-      prompt: JSON.stringify({ request, recipe: r, product: d.product, composed: d.composed, backtest: { ...bt, episodes: bt.episodes }, volProb, floor, basisRisk: it.basisRisk, loan: d.loan ?? null }),
+      prompt: JSON.stringify({
+        request, recipe: r, product: d.product, composed: d.composed, backtest: bt, volProb, floor, basisRisk: it.basisRisk,
+        loan: d.loan ? { ...d.loan, gapSeries: undefined, gapRecipe: undefined, receipts: undefined } : null,
+      }),
     });
     d.model.calls++;
     d.model.ms += lp.ms;
@@ -193,7 +197,7 @@ async function coverableNow() {
   return { feeds: Object.keys(FEEDS), pricesNow: prices, metrics: ["Morpho Blue market utilization", "DefiLlama pool APY or TVL"], loans: "Morpho Blue loans (rescue + gap cover)" };
 }
 
-function family(r: Recipe): string {
+export function family(r: Recipe): string {
   const t = r.trigger;
   if (t.kind === "price") return t.feed ?? "price";
   if (t.kind === "loan-ltv") return `loans ${t.marketId?.slice(0, 10)}`;

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underwriter: console</title>
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #14171c; --line: #252a33; --ink: #e8eaee; --dim: #8a93a3; --faint: #5a6270;
+    --pass: #4cc38a; --fail: #ff6b5b; --warn: #f2b84b; --hedera: #8f7cff; --base: #4b8bff; --accent: #e8eaee;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --sans: "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--sans); }
+  a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--faint); }
+  a:hover { border-bottom-color: var(--ink); }
+  header { display: flex; align-items: baseline; gap: 18px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .02em; font-weight: 650; }
+  header .tag { color: var(--dim); }
+  header .meta { margin-left: auto; display: flex; gap: 14px; color: var(--dim); font: 12px var(--mono); }
+  .chip { padding: 1px 7px; border: 1px solid var(--line); border-radius: 3px; }
+  .chip.hedera { color: var(--hedera); border-color: #3b3366; }
+  .chip.base { color: var(--base); border-color: #23395f; }
+  .controls { display: flex; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--line); align-items: center; }
+  button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 6px 12px; border-radius: 4px; font: 12px var(--sans); cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+  .controls .note { color: var(--faint); margin-left: auto; font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(420px, 1.15fr) minmax(420px, 1.4fr) minmax(300px, .8fr); gap: 0; height: calc(100vh - 96px); }
+  section { border-right: 1px solid var(--line); overflow: auto; padding: 14px 16px; }
+  section:last-child { border-right: 0; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; }
+  .stat .k { color: var(--dim); font-size: 11px; }
+  .stat .v { font: 600 22px var(--mono); margin-top: 2px; }
+  .stat .s { color: var(--faint); font-size: 11px; margin-top: 2px; }
+  .stat.bad .v { color: var(--fail); } .stat.good .v { color: var(--pass); }
+  svg.chart { width: 100%; height: 210px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+  .feed { font: 12px var(--mono); }
+  .ev { display: grid; grid-template-columns: 56px 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid #1a1e25; }
+  .ev .t { color: var(--faint); }
+  .ev.rescue .x, .ev.payout .x { color: var(--pass); font-weight: 600; }
+  .ev.error .x { color: var(--fail); }
+  .ev .x a { margin-left: 6px; color: var(--dim); }
+  .lane { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 12px; overflow: hidden; }
+  .lane .hd { display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .lane .hd .who { font-weight: 600; }
+  .lane .hd .verdict { margin-left: auto; font: 600 11px var(--mono); padding: 2px 8px; border-radius: 3px; }
+  .verdict.quote { background: #183a2a; color: var(--pass); }
+  .verdict.refuse { background: #3d1c19; color: var(--fail); }
+  .verdict.working { color: var(--warn); }
+  .lane .req { padding: 8px 12px; color: var(--dim); font-style: italic; border-bottom: 1px solid #1c2028; }
+  .lane .steps { padding: 6px 12px 10px; font: 12px var(--mono); }
+  .lane .steps div { padding: 1.5px 0; }
+  .k-check.pass::before { content: "✓ "; color: var(--pass); }
+  .k-check.fail { color: var(--fail); } .k-check.fail::before { content: "✗ "; }
+  .k-model { color: #c9b6ff; } .k-research { color: var(--dim); } .k-backtest { color: #9fd3ff; } .k-price { color: var(--warn); }
+  .k-decision { font-weight: 700; } .k-hcs a, .k-bind a, .k-x402 a { color: var(--hedera); }
+  .card { margin: 8px 12px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: #101317; }
+  .card .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .card .row span:first-child { color: var(--dim); }
+  .card .row span:last-child { font-family: var(--mono); text-align: right; }
+  .card .reply { color: var(--ink); line-height: 1.5; }
+  .card .alt { color: var(--pass); margin-top: 6px; }
+  .pill { font: 11px var(--mono); padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--dim); }
+  .pill.composed { color: var(--warn); border-color: #5a4520; }
+  .log .item { padding: 6px 0; border-bottom: 1px solid #1a1e25; font: 12px var(--mono); }
+  .log .item .n { color: var(--hedera); }
+  .log .item .d { color: var(--dim); white-space: pre-wrap; word-break: break-all; font-size: 11px; }
+  .limits { font: 12px var(--mono); color: var(--dim); margin-top: 14px; }
+  .limits div { padding: 2px 0; }
+  .empty { color: var(--faint); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Underwriter</h1>
+  <span class="tag">Describe what you are afraid of losing. It researches the risk, then writes cover with a trigger, a price and a limit, or refuses and says which check failed.</span>
+  <div class="meta" id="meta"></div>
+</header>
+<div class="controls">
+  <button class="primary" onclick="post('/api/demo/buyer/btc-borrower')">1 · BTC loan (real, 2026-12-03)</button>
+  <button onclick="post('/api/demo/loan/replay')">Replay the crash</button>
+  <button onclick="post('/api/demo/board')">2 · Board: 8 requests</button>
+  <button onclick="post('/api/demo/depeg/claim')">Depeg claim (SVB replay)</button>
+  <span class="note" id="scale"></span>
+</div>
+<main>
+  <section>
+    <h2>Showcase · Morpho loan 0x72e5…6139, cbBTC/USDC on Base, LLTV 86%</h2>
+    <svg class="chart" id="chart" viewBox="0 0 600 210" preserveAspectRatio="none"></svg>
+    <div class="big">
+      <div class="stat bad"><div class="k">What happened on mainnet</div><div class="v">−$33,234</div><div class="s">liquidated 12:55:28 UTC, 3h15m after crossing 80%</div></div>
+      <div class="stat good" id="saved"><div class="k">With the rescue right</div><div class="v" id="savedV">—</div><div class="s" id="savedS">waiting for the replay</div></div>
+    </div>
+    <h2>Keeper</h2>
+    <div class="feed" id="keeper"><div class="empty">Base fork starting…</div></div>
+    <div class="limits" id="limits"></div>
+  </section>
+  <section>
+    <h2>Requests</h2>
+    <div id="lanes"><div class="empty">No requests yet.</div></div>
+  </section>
+  <section>
+    <h2>Decision log · HCS <span id="topic"></span></h2>
+    <div class="log" id="log"><div class="empty">Every quote, refusal, bind, rescue and payout lands here, on Hedera.</div></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const t0 = Date.now();
+const clock = (at) => `+${((at - t0) / 1000).toFixed(0)}s`;
+const usd = (x) => "$" + Math.round(x).toLocaleString("en-US");
+async function post(p) { await fetch(p, { method: "POST" }); }
+const linkHtml = (l) => !l ? "" : l.startsWith("fork:") ? `<span title="${esc(l.slice(5))}">tx ${esc(l.slice(5, 15))}… (fork)</span>` : `<a href="${esc(l)}" target="_blank">explorer ↗</a>`;
+
+// ---------------------------------------------------------------- state
+async function loadState() {
+  const s = await (await fetch("/api/state")).json();
+  $("meta").innerHTML = `<span class="chip hedera">Hedera ${s.network === "local" ? "local node" : "testnet"}</span><span class="chip base">Base ${s.network === "local" ? "mainnet fork" : "Sepolia"}</span><span>reserve ${s.reserve.hbar.toFixed(0)} HBAR</span><span>model ${esc(s.model)}</span>`;
+  $("topic").innerHTML = `<a href="${esc(s.hedera.topicLink)}" target="_blank">${esc(s.hedera.topic)}</a>`;
+  $("scale").textContent = `Play money: $1 of cover is reserved as ${s.moneyScale} USD of HBAR. Prices, history and loans are real.`;
+  $("limits").innerHTML = `<h2 style="margin-top:12px">Limits (code, not the model)</h2>
+    <div>rescue: act at ≥80% LTV only · end ≤76% · fee ≤0.5% · sale within 3% of the oracle</div>
+    <div>policies: one reviewed template · each holds its whole cap · ≤40% of reserve per trigger family</div>
+    <div>new products start at $2,500 per policy, ×2 per clean settlement on HCS</div>
+    <div>loading: model picks 1.2–3.0× (≥1.5× for new products), code clamps</div>`;
+}
+
+// ---------------------------------------------------------------- chart
+const ticks = [];
+function drawChart() {
+  const W = 600, H = 210, padL = 34, padB = 18, padT = 10;
+  const lo = 66, hi = 90;
+  const y = (v) => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo));
+  const tMin = 1796290698, tMax = 1796302526; // 09:38:18 .. 12:55:26 UTC
+  const x = (t) => padL + (W - padL - 8) * ((t - tMin) / (tMax - tMin));
+  let s = "";
+  for (const [v, c, lab] of [[86, "#ff6b5b", "86% liquidation"], [80, "#f2b84b", "80% rescue trigger"], [70, "#4cc38a", "70% target"]]) {
+    s += `<line x1="${padL}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="4 4" stroke-width="1" opacity=".7"/>`;
+    s += `<text x="${W - 10}" y="${y(v) - 3}" fill="${c}" font-size="10" text-anchor="end" font-family="monospace">${lab}</text>`;
+  }
+  for (const v of [70, 75, 80, 85, 90]) s += `<text x="4" y="${y(v) + 3}" fill="#5a6270" font-size="10" font-family="monospace">${v}%</text>`;
+  for (const [t, lab] of [[1796290698, "09:38"], [1796294400, "10:40"], [1796298000, "11:40"], [1796302526, "12:55"]]) s += `<text x="${x(t)}" y="${H - 4}" fill="#5a6270" font-size="10" font-family="monospace" text-anchor="middle">${lab}</text>`;
+  // the real, unrescued loan: LTV follows the price with the original debt
+  if (ticks.length) {
+    const first = ticks[0];
+    const real = ticks.map((p) => `${x(p.t)},${y(Math.min(hi, first.ltv0 * first.btc0 / p.btc))}`).join(" ");
+    s += `<polyline points="${real}" fill="none" stroke="#ff6b5b" stroke-width="1.5" opacity=".55"/>`;
+    const ours = ticks.map((p) => `${x(p.t)},${y(Math.min(hi, p.ltv))}`).join(" ");
+    s += `<polyline points="${ours}" fill="none" stroke="#e8eaee" stroke-width="2"/>`;
+    const last = ticks[ticks.length - 1];
+    s += `<circle cx="${x(last.t)}" cy="${y(Math.min(hi, last.ltv))}" r="3.5" fill="#e8eaee"/>`;
+    s += `<text x="${padL + 6}" y="${padT + 12}" fill="#e8eaee" font-size="11" font-family="monospace">BTC $${Math.round(last.btc).toLocaleString("en-US")} · LTV ${last.ltv.toFixed(2)}%</text>`;
+    s += `<text x="${padL + 6}" y="${padT + 26}" fill="#ff6b5b" font-size="10" font-family="monospace" opacity=".8">red: the same loan without the rescue</text>`;
+  }
+  $("chart").innerHTML = s;
+}
+drawChart();
+
+// ---------------------------------------------------------------- lanes
+const lanes = new Map();
+function lane(handle) {
+  if (lanes.has(handle)) return lanes.get(handle);
+  if (lanes.size === 0) $("lanes").innerHTML = "";
+  const el = document.createElement("div");
+  el.className = "lane";
+  el.innerHTML = `<div class="hd"><span class="who">${esc(handle)}</span><span class="pill" data-product></span><span class="verdict working">working…</span></div><div class="req"></div><div class="steps"></div><div data-card></div>`;
+  $("lanes").prepend(el);
+  lanes.set(handle, el);
+  return el;
+}
+
+function card(d) {
+  if (d.verdict === "quote") {
+    const bt = d.backtest;
+    return `<div class="card">
+      <div class="row"><span>trigger</span><span>${esc(d.checks.find((c) => c.name === "measurable trigger")?.why)}</span></div>
+      <div class="row"><span>cover</span><span>${usd(d.coverUsd)}${d.requestedCoverUsd > d.coverUsd ? ` of ${usd(d.requestedCoverUsd)} asked` : ""} · ${d.recipe.termDays} days</span></div>
+      <div class="row"><span>history</span><span>${bt ? `${bt.hits} of ${bt.windows.toLocaleString("en-US")} windows paid, ${bt.from} → ${bt.to}` : ""}</span></div>
+      <div class="row"><span>floor (code)</span><span>${(d.floor.rate * 100).toFixed(2)}%</span></div>
+      <div class="row"><span>loading (model)</span><span>×${d.loading.applied.toFixed(2)}${d.loading.clamped ? " (clamped)" : ""}</span></div>
+      <div class="row"><span><b>premium</b></span><span><b>${usd(d.premiumUsd)}</b> (${(d.premiumUsd / d.coverUsd * 100).toFixed(2)}%)</span></div>
+      ${d.loan ? `<div class="row"><span>rescue right</span><span>0.5% of debt repaid, only if used · P(used) ${(d.loan.pRescue * 100).toFixed(0)}%</span></div>` : ""}
+      <div class="row"><span>why this loading</span><span style="font-family:var(--sans);text-align:left;max-width:70%">${esc(d.loading.note)}</span></div>
+    </div>`;
+  }
+  return `<div class="card"><div class="reply">${esc(d.counter?.reply)}</div>${d.counter?.alternative ? `<div class="alt">→ ${esc(d.counter.alternative)}</div>` : ""}</div>`;
+}
+
+function onLaneEvent(e) {
+  const el = lane(e.lane);
+  if (e.kind === "buyer" && e.title.includes(" asks: ")) { el.querySelector(".req").textContent = e.title.split(" asks: ")[1]; el.querySelector(".who").textContent = e.title.split(" (")[0]; return; }
+  if (e.kind === "quote" && e.detail) {
+    const d = e.detail;
+    const v = el.querySelector(".verdict");
+    v.className = `verdict ${d.verdict}`;
+    v.textContent = d.verdict === "quote" ? "QUOTED" : `REFUSED · ${d.checks.filter((c) => !c.pass).map((c) => c.name)[0] ?? ""}`;
+    const p = el.querySelector("[data-product]");
+    p.textContent = d.product || "no recipe";
+    if (d.composed) p.className = "pill composed";
+    el.querySelector("[data-card]").innerHTML = card(d);
+    return;
+  }
+  if (["received"].includes(e.kind)) return;
+  let cls = `k-${e.kind}`;
+  let title = e.title;
+  if (e.kind === "check") { cls += title.startsWith("pass") ? " pass" : " fail"; title = title.replace(/^(pass|FAIL): /, "") + (e.detail?.why ? ` — ${e.detail.why}` : ""); }
+  const div = document.createElement("div");
+  div.className = cls;
+  div.innerHTML = `${esc(title)} ${linkHtml(e.link)}`;
+  el.querySelector(".steps").appendChild(div);
+}
+
+// ---------------------------------------------------------------- keeper + log
+let first = null;
+function onKeeper(e) {
+  if (e.kind === "tick") {
+    const d = e.detail;
+    if (!first) first = { ltv0: 79.91, btc0: 54814.14 };
+    ticks.push({ t: d.t, btc: d.btc, ltv: d.ltv, ltv0: first.ltv0, btc0: first.btc0 });
+    drawChart();
+    return;
+  }
+  const f = $("keeper");
+  if (f.querySelector(".empty")) f.innerHTML = "";
+  const div = document.createElement("div");
+  div.className = `ev ${e.kind}`;
+  div.innerHTML = `<span class="t">${clock(e.at)}</span><span class="x">${esc(e.title)} ${linkHtml(e.link)}</span>`;
+  f.appendChild(div);
+  f.scrollTop = f.scrollHeight;
+  const m = e.title.match(/fee (\d+) USDC/);
+  if (e.kind === "rescue" && m) {
+    // cost to the borrower: the agent's fee plus the pools' price impact (the keeper's quoted cost), vs the $33,234 penalty
+    $("savedV").textContent = `−$${Number(m[1]).toLocaleString("en-US")} fee`;
+    $("savedS").textContent = "plus pool fees and impact; the loan stays open";
+  }
+  if (e.title.includes("position is healthy")) $("savedS").textContent = "at the liquidation price Morpho says: position is healthy";
+}
+
+function onHcs(e) {
+  const l = $("log");
+  if (l.querySelector(".empty")) l.innerHTML = "";
+  const div = document.createElement("div");
+  div.className = "item";
+  const d = e.detail || {};
+  const brief = d.t === "quote" ? `${d.buyer}: ${d.product} · cover ${usd(d.coverUsd)} · premium ${usd(d.premiumUsd)}`
+    : d.t === "refused" ? `${d.buyer}: failed ${(d.failed || []).join(", ")}`
+    : d.t === "bound" ? `policy NFT #${d.serial} · contract ${String(d.policy).slice(0, 10)}…`
+    : d.t === "rescued" ? `loan rescued ${d.ltvBefore}% → ${d.ltvAfter}% · fee ${d.feeUsdc} USDC · Base fork tx ${String(d.tx).slice(0, 10)}…`
+    : d.t === "settled" ? `policy #${d.serial} ${d.how} (clean) → track record +1` : JSON.stringify(d).slice(0, 120);
+  div.innerHTML = `<span class="n">${esc(e.title.split(":")[0])}</span> <b>${esc(d.t)}</b> ${linkHtml(e.link)}<div class="d">${esc(brief)}</div>`;
+  l.prepend(div);
+}
+
+const es = new EventSource("/api/events");
+es.onmessage = (m) => {
+  const e = JSON.parse(m.data);
+  if (e.kind === "hcs") onHcs(e);
+  if (e.lane === "keeper") onKeeper(e);
+  else if (e.lane !== "book" && e.lane !== "server" && e.kind !== "hcs") onLaneEvent(e);
+  if (e.lane === "server" || e.lane === "book") onKeeper({ ...e, kind: e.kind === "error" ? "error" : "info" });
+};
+loadState();
+setInterval(loadState, 15000);
+</script>
+</body>
+</html>
