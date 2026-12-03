@@ -8,12 +8,13 @@ import { underwrite, type Decision } from "../underwriter/pipeline.js";
 import { bind, hcs, logDecision, premiumTinybars } from "../underwriter/bind.js";
 import { gate, requirements, settle } from "../x402/index.js";
 import { loadDeployment } from "../hedera/deployments.js";
-import { book, reserve } from "../underwriter/book.js";
+import { book, reserve, saveBook } from "../underwriter/book.js";
 import { BUYERS } from "../demo/buyers.js";
 import { runBuyer } from "../demo/agents.js";
 import { bindLoan, prepareLoanFork, replayLoan, replayDepegClaim } from "../keeper/keeper.js";
 import { stopFork } from "../keeper/fork.js";
 import { txLink } from "../hedera/client.js";
+import { agentRegistry, identityLinks, registrationFile, reputation } from "../identity/erc8004.js";
 
 const decisions = new Map<string, Decision>();
 const bound = new Set<string>();
@@ -74,8 +75,18 @@ const server = createServer(async (req, res) => {
       return json(res, 200, {
         network: config.network, moneyScale: config.moneyScale, model: `${config.modelBackend}:${config.model}`,
         hedera: { topic: dep.topic, topicLink: config.hedera.explorer("topic", dep.topic), policyToken: dep.policyToken, tokenLink: config.hedera.explorer("token", dep.policyToken), factory: dep.factory, template: dep.template },
+        identity: dep.identity && {
+          ...dep.identity, agentRegistry: agentRegistry(dep.identity.identityRegistry), links: identityLinks(dep.identity),
+          reputation: await reputation().catch(() => null),
+        },
         reserve: await reserve(), book: await book(), buyers: BUYERS.map((b) => ({ handle: b.handle, name: b.name, request: b.request, board: b.board, account: dep.buyers[b.handle]?.id })),
       });
+    }
+    // ERC-8004 domain verification: the same registration file the Identity Registry holds on-chain
+    if (req.method === "GET" && (url.pathname === "/.well-known/agent-registration.json" || url.pathname === "/api/agent")) {
+      const dep = loadDeployment();
+      if (!dep.identity) return json(res, 404, { error: "no ERC-8004 identity: run setup" });
+      return json(res, 200, registrationFile(dep.identity.agentId, dep.identity.identityRegistry, dep.topic));
     }
     if (req.method === "POST" && url.pathname === "/api/quote") {
       const b = await body(req);
@@ -110,6 +121,13 @@ const server = createServer(async (req, res) => {
       const txId = (s.settlement as { transaction?: string }).transaction;
       publish({ lane: d.buyer, kind: "x402", title: `premium settled over x402 (${g.payer} → ${r.payTo})`, link: txId ? txLink(txId) : undefined, chain: "hedera" });
       await hcs(d.buyer, { t: "premium", q: d.id, serial: b.policy.serial, x402: txId ?? null, tinybars: Number(tinybars) });
+      if (txId) {
+        await serially(async () => {
+          const bk = await book();
+          const p = bk.find((x) => x.serial === b.policy.serial);
+          if (p) { p.premiumTx = txId; await saveBook(bk); }
+        });
+      }
       return json(res, 200, { policy: b.policy, links: b.links }, s.headers);
     }
     const dm = url.pathname.match(/^\/api\/demo\/buyer\/([\w-]+)$/);

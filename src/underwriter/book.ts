@@ -20,6 +20,7 @@ export interface BoundPolicy extends BookPolicy {
   capHbar: number;
   boundAt: string;
   endsAt: string;
+  premiumTx?: string; // the x402 settlement (Hedera transaction id)
 }
 
 export async function book(): Promise<BoundPolicy[]> {
