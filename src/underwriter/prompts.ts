@@ -35,6 +35,7 @@ Rules
 - Write the recipe the buyer asked for, as asked. If the buyer proposes to report the reading themselves (their own gauge, their own API), set trigger.kind public-feed with attester buyer; do not silently swap in a better source (the counter-offer does that).
 - Prefer the buyer's own numbers. When the buyer gives none, choose standard ones and say so in exclusions or basisRisk. Stablecoin depeg default: USDC/USD 1h average below 0.97, linear from ref 1.0, cover 10% of the treasury.
 - Pick the trigger that tracks the buyer's real loss most closely and that nobody involved can move.
+- lossValuable: a fixed payout agreed in advance (parametric cover) is valued when the buyer names the amount and the trigger plausibly causes a loss of that size; the gap between the two is basis risk, written in basisRisk. It is false only when no amount can be tied to the trigger at all.
 - buyerCanInfluence is true when the buyer can cause the event (their own company failing, their own token's price, their own key security) or would be the one reporting the reading.
 - If the risk has no public number that measures the loss (business failure, hacks of one's own wallet), set recipe null and line none. Do not invent a proxy that does not track the loss.
 - Be terse. One sentence per explanation.`;
