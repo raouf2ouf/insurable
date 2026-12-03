@@ -215,7 +215,7 @@ abstract contract LiquidatorBase {
         }
     }
 
-    function _sweep(address token) internal {
+    function _sweep(address token) internal virtual {
         uint256 left = IERC20Min(token).balanceOf(address(this));
         if (left > 0) _transfer(token, owner, left);
     }
