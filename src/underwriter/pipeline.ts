@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { ask } from "../model/index.js";
 import { Intake, INTAKE_SYSTEM, intakePrompt, Loading, LOADING_SYSTEM, CounterOffer, COUNTER_SYSTEM } from "./prompts.js";
-import { FEEDS, recipeId, reviewedMatch, type Recipe } from "../engine/recipe.js";
+import { COMPOSED_SEED_CAP_USD, FEEDS, recipeId, reviewedMatch, type Recipe } from "../engine/recipe.js";
 import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
 import { dataExists, independentReading, lossValued, measurable, notControlled, notYetTriggered, type Check } from "../engine/checks.js";
 import { clampLoading, floorRate, pct, usd, type Floor } from "../engine/pricing.js";
@@ -169,13 +169,15 @@ export async function underwrite(buyer: string, request: string, context: Record
     step("decision", `QUOTE: cover ${usd(d.coverUsd!)} for ${usd(d.premiumUsd)} (${pct(d.premiumUsd / d.coverUsd!)}), ${r.termDays} days`);
   } else {
     const failed = checks.filter((c) => !c.pass);
+    const coverable = await coverableNow();
     const co = await ask({
       purpose: "counter-offer", system: COUNTER_SYSTEM, schema: CounterOffer,
-      prompt: JSON.stringify({ request, failed, summary: it.summary, coverable: await coverableNow() }),
+      prompt: JSON.stringify({ request, failed, summary: it.summary, coverable }),
     });
     d.model.calls++;
     d.model.ms += co.ms;
-    d.counter = co.value;
+    d.counter = clampCounter(co.value, coverable.maxCoverUsd);
+    if (d.counter.clampedFromUsd) step("price", `counter-offer cut by code from ${usd(d.counter.clampedFromUsd)} to ${d.counter.alternativeCoverUsd ? usd(d.counter.alternativeCoverUsd) : "nothing"}: what the book can write today`);
     d.backtest = bt;
     step("decision", `REFUSED: ${failed.map((c) => c.name).join(", ") || "no data"}`, co.value);
   }
@@ -194,7 +196,48 @@ async function coverableNow() {
       // a missing price only makes the counter-offer vaguer
     }
   }));
-  return { feeds: Object.keys(FEEDS), pricesNow: prices, metrics: ["Morpho Blue market utilization", "DefiLlama pool APY or TVL"], loans: "Morpho Blue loans (rescue + gap cover)" };
+  // the most each family can take today, by the same limits a quote meets (free reserve, 40% per family, recipe cap)
+  const res = await reserve();
+  const b = await book();
+  const maxCoverUsd: Record<string, number> = {};
+  for (const feed of Object.keys(FEEDS)) {
+    const seed = /^(USDC|USDT)\//.test(feed) ? 100_000 : /^(BTC|ETH)\//.test(feed) ? 50_000 : COMPOSED_SEED_CAP_USD;
+    maxCoverUsd[feed] = Math.floor(capacity(res.usd, b, feed, seed).allowedUsd);
+  }
+  maxCoverUsd["protocol metric (new product)"] = Math.floor(capacity(res.usd, b, "protocol-metric", COMPOSED_SEED_CAP_USD).allowedUsd);
+  maxCoverUsd["Morpho Blue loan gap"] = Math.floor(capacity(res.usd, b, "loan-ltv", 50_000).allowedUsd);
+  return {
+    feeds: Object.keys(FEEDS), pricesNow: prices, maxCoverUsd,
+    notes: { "BTC/ETH": "a crash (spot, fixed payout) is a reviewed recipe; other shapes start at $2,500", "USDC/USDT": "a depeg (average, linear payout) is a reviewed recipe" },
+    metrics: ["Morpho Blue market utilization", "DefiLlama pool APY or TVL"], loans: "Morpho Blue loans (rescue + gap cover)",
+  };
+}
+
+/** Code has the last word on any amount in a counter-offer: clamp it to what the family can take today and write it in. */
+export function clampCounter(c: CounterOffer, maxCoverUsd: Record<string, number>): CounterOffer {
+  const limit = c.alternativeFamily && c.alternativeFamily in maxCoverUsd ? maxCoverUsd[c.alternativeFamily] : COMPOSED_SEED_CAP_USD;
+  const asked = c.alternativeCoverUsd;
+  const amount = asked && asked > 0 ? Math.min(asked, limit) : limit;
+  if (c.alternative && amount <= 0) {
+    // the alternative exists in principle, but the book is full for it today: say so instead of offering nothing
+    return { ...c, reply: `${c.reply.replaceAll("{cover}", "it")} The book has no room for that cover today.`, alternative: null, alternativeCoverUsd: null, ...(asked ? { clampedFromUsd: asked } : {}) };
+  }
+  const fill = (s: string | null) => {
+    if (!s) return s;
+    let out = s.replaceAll("{cover}", usd(amount));
+    // a model that writes an amount anyway: any "$5M" / "$250k" / "$2 million" above the limit is replaced by the limit
+    out = out.replace(/\$\s?([\d.,]+)\s?(k|K|m|M|million|thousand)\b/g, (m, n: string, u: string) => {
+      const v = Number(n.replace(/,/g, "")) * (/^(m|M|million)$/.test(u) ? 1e6 : 1e3);
+      return v > amount ? usd(amount) : m;
+    });
+    return out;
+  };
+  const alternative = c.alternative && !c.alternative.includes("{cover}") && !/\$\s?[\d.,]+\s?(k|K|m|M|million|thousand)\b/.test(c.alternative)
+    ? `${c.alternative} (up to ${usd(amount)})` : c.alternative;
+  return {
+    ...c, reply: fill(c.reply)!, alternative: c.alternative ? fill(alternative) : null, alternativeCoverUsd: c.alternative ? amount : null,
+    ...(asked && asked > amount ? { clampedFromUsd: asked } : {}),
+  };
 }
 
 export function family(r: Recipe): string {

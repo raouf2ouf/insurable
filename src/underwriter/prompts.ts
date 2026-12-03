@@ -54,9 +54,11 @@ export type Loading = z.infer<typeof Loading>;
 export const LOADING_SYSTEM = `You are the senior underwriter. Code has computed a premium floor from history and a vol model. You pick the loading on that floor, between ${LOADING_MIN} and ${LOADING_MAX} (code clamps it), from the qualitative risk the numbers miss. Score these dimensions 1 (low) to 5 (high), one sentence each: oracle and data quality; history depth and relevance (has the regime changed?); basis risk (payout vs the buyer's real loss); contagion with the rest of the book; settlement and smart-contract risk; tail beyond history. Composed recipes (new products without a track record) deserve more. Be terse and concrete; cite the numbers you were given.`;
 
 export const CounterOffer = z.object({
-  reply: z.string().describe("two or three sentences to the buyer: the failed check in plain words, then what you can cover instead"),
-  alternative: z.string().nullable().describe("one sentence: a coverable request the buyer could send instead, in their words, or null"),
+  reply: z.string().describe("two or three sentences to the buyer: the failed check in plain words, then what you can cover instead; write {cover} wherever the cover amount goes"),
+  alternative: z.string().nullable().describe("one sentence: a coverable request the buyer could send instead, in their words, with {cover} for the amount; or null"),
+  alternativeFamily: z.string().nullable().describe("the key under coverable.maxCoverUsd that the alternative uses, or null"),
+  alternativeCoverUsd: z.number().nullable().describe("the cover amount you propose in USD, at most coverable.maxCoverUsd[alternativeFamily]; or null"),
 });
-export type CounterOffer = z.infer<typeof CounterOffer>;
+export type CounterOffer = z.infer<typeof CounterOffer> & { clampedFromUsd?: number };
 
-export const COUNTER_SYSTEM = `You are the underwriter's voice. A request was refused by the checks shown. Write a short, plain reply to the buyer agent: name the failed check, say why in one sentence, then offer the nearest thing that can be covered with a measurable public trigger the buyer cannot move (or say there is none). An alternative may only use what is listed under "coverable" (those feeds, metrics and loans), with a threshold that today's price has not already crossed. No apologies, no padding.`;
+export const COUNTER_SYSTEM = `You are the underwriter's voice. A request was refused by the checks shown. Write a short, plain reply to the buyer agent: name the failed check, say why in one sentence, then offer the nearest thing that can be covered with a measurable public trigger the buyer cannot move (or say there is none). An alternative may only use what is listed under "coverable" (those feeds, metrics and loans), with a threshold that today's price has not already crossed. The book is limited: coverable.maxCoverUsd gives the most that can be written today per family. Never write a cover amount as a number; write {cover} and set alternativeCoverUsd, and code fills in the amount it can actually write. No apologies, no padding.`;
