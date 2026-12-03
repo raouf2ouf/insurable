@@ -1,6 +1,6 @@
 // Turning a paid quote into a policy. Every money path here is a reviewed contract call with parameters; nothing the model wrote runs.
 import { createHash } from "node:crypto";
-import { parseAbi, type Hex } from "viem";
+import { keccak256, parseAbi, toBytes, type Hex } from "viem";
 import type { Client } from "@hiero-ledger/sdk";
 import { config } from "../config.js";
 import { party } from "../hedera/accounts.js";
@@ -8,7 +8,8 @@ import { clientFor, logToHcs, mintPolicy, sendNft, type Logged } from "../hedera
 import { loadDeployment } from "../hedera/deployments.js";
 import { artifact, hederaClients, WEIBAR_PER_TINYBAR } from "../evm/chains.js";
 import { FEEDS } from "../engine/recipe.js";
-import { book, saveBook, usdToHbar, type BoundPolicy } from "./book.js";
+import { book, reserve, saveBook, usdToHbar, type BoundPolicy } from "./book.js";
+import { FAMILY_SHARE_MAX } from "../engine/capacity.js";
 import { family, type Decision } from "./pipeline.js";
 import { publish } from "../bus.js";
 
@@ -55,6 +56,9 @@ export async function premiumTinybars(d: Decision): Promise<bigint> {
 const FACTORY_ABI = parseAbi([
   "function recipeCap(bytes32) view returns (uint256)",
   "function setRecipeCap(bytes32 recipeId, uint256 cap, string reason)",
+  "function recipeFamily(bytes32) view returns (bytes32)",
+  "function familyCap(bytes32) view returns (uint256)",
+  "function setFamily(bytes32 recipeId, bytes32 family, uint256 cap)",
   "event PolicyWritten(address indexed policy, bytes32 indexed recipeId, uint64 indexed policySerial, address buyer, uint256 cap)",
 ]);
 
@@ -119,6 +123,19 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string }):
     const h = await wallet.writeContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "setRecipeCap", args: [d.recipeId!, allowed > capTinybar ? allowed : capTinybar, d.capacity!.binding], chain: null });
     await pub.waitForTransactionReceipt({ hash: h });
     publish({ lane, kind: "bind", title: `recipe capacity set on chain: ${d.capacity!.binding}`, link: hederaEvmLink(h), chain: "hedera" });
+  }
+  // the family's concentration limit goes on chain too: 40% of the reserve, the same rule capacity() applies off-chain
+  const fam = family(d.recipe!);
+  const famKey = keccak256(toBytes(fam));
+  const famCap = toTinybar(FAMILY_SHARE_MAX * (await reserve()).hbar);
+  const [curFam, curCap] = await Promise.all([
+    pub.readContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "recipeFamily", args: [d.recipeId!] }) as Promise<Hex>,
+    pub.readContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "familyCap", args: [famKey] }) as Promise<bigint>,
+  ]);
+  if (curFam !== famKey || curCap !== famCap) {
+    const h = await wallet.writeContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "setFamily", args: [d.recipeId!, famKey, famCap], chain: null });
+    await pub.waitForTransactionReceipt({ hash: h });
+    publish({ lane, kind: "bind", title: `family limit set on chain: ${fam} open cover ≤ ${(Number(famCap) / 1e8).toFixed(2)} HBAR (40% of reserve)`, link: hederaEvmLink(h), chain: "hedera" });
   }
   const now = Math.floor(Date.now() / 1000);
   const tm = terms(d, minted.serial, buyerAcct.evm, capTinybar, notionalTinybar, now);

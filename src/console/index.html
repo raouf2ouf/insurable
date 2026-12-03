@@ -134,7 +134,7 @@ async function loadState() {
   $("topic").innerHTML = `<a href="${esc(s.hedera.topicLink)}" target="_blank">${esc(s.hedera.topic)}</a>`;
   $("scale").textContent = `Play money: $1 of cover is reserved as ${s.moneyScale} USD of HBAR. Prices, history and loans are real.`;
   $("limits").innerHTML = `<h2 style="margin-top:12px">Limits (code, not the model)</h2>
-    <div>rescue: act at ≥80% LTV only · end ≤76% · fee ≤0.5% · sale within 3% of the oracle</div>
+    <div>rescue: act at ≥80% LTV only · end between 68% and 76% · fee ≤0.5% · sale within 3% of the oracle</div>
     <div>policies: one reviewed template · each holds its whole cap · ≤40% of reserve per trigger family</div>
     <div>new products start at $2,500 per policy, ×2 per clean settlement on HCS</div>
     <div>loading: model picks 1.2–3.0× (≥1.5× for new products), code clamps</div>`;

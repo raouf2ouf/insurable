@@ -16,7 +16,7 @@ try {
   log(`rescue contract ${demo.rescue}; LTV ${(await ltvBps(demo.rescue)) / 100}% at ${btc(rounds[0].answer)} (${time(rounds[0].updatedAt)} UTC)`);
   await authorizeAsBorrower(demo.rescue);
   await setCover(demo.rescue, 1, 7);
-  log("borrower authorized the rescue contract; agent registered the cover (trigger 80%, ceiling 76%, fee 0.5%, max slippage 3%)");
+  log("borrower authorized the rescue contract; agent registered the cover (trigger 80%, end between 68% and 76%, fee 0.5%, max slippage 3%)");
 
   let rescued = false;
   for (const r of rounds.slice(1)) {

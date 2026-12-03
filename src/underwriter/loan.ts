@@ -16,7 +16,7 @@ export const MORPHO_ABI = parseAbi([
 ]);
 export const ORACLE_ABI = parseAbi(["function price() view returns (uint256)"]);
 
-export const RESCUE = { triggerLtv: 80, targetLtv: 70, maxAfterLtv: 76, feeBps: 50, maxSlippageBps: 300 };
+export const RESCUE = { triggerLtv: 80, targetLtv: 70, maxAfterLtv: 76, minAfterLtv: 68, feeBps: 50, maxSlippageBps: 300 };
 
 export interface LoanResearch {
   chainId: number;

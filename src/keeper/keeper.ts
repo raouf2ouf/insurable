@@ -54,7 +54,7 @@ export async function bindLoan(serial: number, termDays: number) {
   const a = await authorizeAsBorrower(d.rescue);
   publish({ lane, kind: "bind", chain: "base-fork", title: `borrower authorized rescue contract ${short(d.rescue)} in Morpho (signature simulated on the fork)`, detail: { tx: a } });
   const s = await setCover(d.rescue, serial, termDays);
-  publish({ lane, kind: "bind", chain: "base-fork", title: `rescue right registered: act at ${RESCUE.triggerLtv}% LTV, end at or under ${RESCUE.maxAfterLtv}%, fee ${RESCUE.feeBps / 100}%, sale within ${RESCUE.maxSlippageBps / 100}% of the oracle`, detail: { tx: s }, link: forkLink(s) });
+  publish({ lane, kind: "bind", chain: "base-fork", title: `rescue right registered: act at ${RESCUE.triggerLtv}% LTV, end between ${RESCUE.minAfterLtv}% and ${RESCUE.maxAfterLtv}%, fee ${RESCUE.feeBps / 100}%, sale within ${RESCUE.maxSlippageBps / 100}% of the oracle`, detail: { tx: s }, link: forkLink(s) });
 }
 
 let replaying = false;

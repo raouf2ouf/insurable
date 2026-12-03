@@ -133,7 +133,7 @@ export async function setCover(rescue: Hex, policySerial: number, termDays: numb
   const now = (await forkPub().getBlock()).timestamp;
   const hash = await ag.writeContract({
     address: rescue, abi: artifact("RescueRight").abi, functionName: "setCover", chain: null,
-    args: [MARKET, LOAN_BORROWER, { triggerBps: RESCUE.triggerLtv * 100, maxAfterBps: RESCUE.maxAfterLtv * 100, feeBps: RESCUE.feeBps, maxSlippageBps: RESCUE.maxSlippageBps, expiry: now + BigInt(termDays * 86400), policyId: BigInt(policySerial) }],
+    args: [MARKET, LOAN_BORROWER, { triggerBps: RESCUE.triggerLtv * 100, maxAfterBps: RESCUE.maxAfterLtv * 100, minAfterBps: RESCUE.minAfterLtv * 100, feeBps: RESCUE.feeBps, maxSlippageBps: RESCUE.maxSlippageBps, expiry: now + BigInt(termDays * 86400), policyId: BigInt(policySerial) }],
   });
   await forkPub().waitForTransactionReceipt({ hash });
   return hash;
