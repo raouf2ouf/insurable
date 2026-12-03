@@ -213,6 +213,106 @@ contract RescueRightTest is Test, DemoSetup {
         RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll * 2));
     }
 
+    /// Regression (round-4 review): repaying nearly all the debt and selling the matching collateral used to pass every check (the
+    /// loan ends far under the ceiling) while the borrower ate up to 3% slippage on everything and the agent's fee grew with it.
+    function test_rescue_cannot_over_deleverage() public {
+        _cover(borrower);
+        _moveTo(44_000e8);
+        (uint256 repay, uint256 coll) = _size(borrower, 44_000e8, 1000, 100, 50); // aim for 10% LTV instead of 70%
+        vm.prank(r.keeper);
+        vm.expectPartialRevert(RescueRight.OverSold.selector);
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
+    }
+
+    // ------------------------------------------------------------ fuzz: any sizing the keeper sends, any pool vs oracle gap
+
+    struct Snap {
+        uint256 price;
+        uint256 before;
+        uint256 repay;
+        uint256 coll;
+        uint256 collBefore;
+        uint256 usdcB;
+        uint256 btcB;
+        uint256 agentB;
+    }
+
+    /// forge-config: default.fuzz.runs = 256
+    function testFuzz_rescue_stays_in_band_and_price(uint256 priceSeed, uint256 targetSeed, uint256 lossSeed, uint256 extraSeed, uint256 gapSeed)
+        public
+    {
+        _cover(borrower);
+        Snap memory s;
+        s.price = bound(priceSeed, 41_500e8, 44_800e8); // LTV ~80.4% to ~86.8%: at or past the trigger
+        uint256 gap = bound(gapSeed, 0, 800); // the pool sits up to 8% under the oracle
+        _moveTo(s.price * (10_000 - gap) / 10_000);
+        vm.prank(r.deployer);
+        PushOracle(d.oracle).push(s.price);
+        s.before = RescueRight(payable(d.rescue)).ltvBps(d.market, borrower);
+        if (s.before < 8000) return;
+        // the keeper's aim (absurd ones included), its assumed sale cost, and 90%..120% of the collateral its own sizing says
+        (s.repay, s.coll) = _size(borrower, s.price, bound(targetSeed, 0, 7600), bound(lossSeed, 0, 900), 50);
+        s.coll = s.coll * bound(extraSeed, 9000, 12_000) / 10_000;
+        if (s.coll == 0 || s.repay == 0) return;
+        s.collBefore = _collateral();
+        s.usdcB = TestToken(d.tUSDC).balanceOf(borrower);
+        s.btcB = TestToken(d.tBTC).balanceOf(borrower);
+        s.agentB = TestToken(d.tUSDC).balanceOf(r.agent);
+        vm.prank(r.keeper);
+        try RescueRight(payable(d.rescue)).deleverage(d.market, borrower, s.repay, _sale(s.coll)) returns (uint256 fee) {
+            _checkRescued(s, fee);
+        } catch {
+            assertEq(_collateral(), s.collBefore, "a refused rescue changes nothing");
+        }
+    }
+
+    /// The same properties on realistic sizing (pool within 2.5% of the oracle, aim inside the band, collateral within ±2% of the
+    /// sizing), so most runs are real rescues rather than refusals.
+    /// forge-config: default.fuzz.runs = 256
+    function testFuzz_rescue_realistic_sizing(uint256 priceSeed, uint256 targetSeed, uint256 gapSeed, uint256 extraSeed) public {
+        _cover(borrower);
+        Snap memory s;
+        s.price = bound(priceSeed, 41_500e8, 44_800e8);
+        uint256 gap = bound(gapSeed, 0, 250);
+        _moveTo(s.price * (10_000 - gap) / 10_000);
+        vm.prank(r.deployer);
+        PushOracle(d.oracle).push(s.price);
+        s.before = RescueRight(payable(d.rescue)).ltvBps(d.market, borrower);
+        if (s.before < 8000) return;
+        (s.repay, s.coll) = _size(borrower, s.price, bound(targetSeed, 6600, 7000), gap + 100, 50);
+        s.coll = s.coll * bound(extraSeed, 9800, 10_200) / 10_000;
+        s.collBefore = _collateral();
+        s.usdcB = TestToken(d.tUSDC).balanceOf(borrower);
+        s.btcB = TestToken(d.tBTC).balanceOf(borrower);
+        s.agentB = TestToken(d.tUSDC).balanceOf(r.agent);
+        vm.prank(r.keeper);
+        try RescueRight(payable(d.rescue)).deleverage(d.market, borrower, s.repay, _sale(s.coll)) returns (uint256 fee) {
+            _checkRescued(s, fee);
+        } catch {
+            assertEq(_collateral(), s.collBefore, "a refused rescue changes nothing");
+        }
+    }
+
+    function _collateral() internal view returns (uint256) {
+        (,, uint128 c) = IMorphoUser(d.morpho).position(d.marketId, borrower);
+        return c;
+    }
+
+    function _checkRescued(Snap memory s, uint256 fee) internal view {
+        uint256 afterLtv = RescueRight(payable(d.rescue)).ltvBps(d.market, borrower);
+        assertLe(afterLtv, 7200, "ends at or under the ceiling");
+        assertGe(afterLtv, 6500, "never sells more than the band needs");
+        assertLt(afterLtv, s.before, "always lowers the LTV");
+        assertEq(fee, s.repay * 50 / 10_000, "fee is exactly its rate on the debt repaid");
+        assertEq(TestToken(d.tUSDC).balanceOf(r.agent) - s.agentB, fee, "the agent gets the fee and nothing else");
+        // what the collateral fetched = debt repaid + fee + surplus to the borrower; it must clear the oracle floor
+        uint256 sold = (s.collBefore - _collateral()) - (TestToken(d.tBTC).balanceOf(borrower) - s.btcB);
+        uint256 got = s.repay + fee + (TestToken(d.tUSDC).balanceOf(borrower) - s.usdcB);
+        assertGe(got, sold * s.price / 1e10 * 9700 / 10_000, "never sold under 97% of the oracle");
+        assertEq(TestToken(d.tBTC).balanceOf(d.rescue), 0, "holds no collateral");
+        assertEq(TestToken(d.tUSDC).balanceOf(d.rescue), 0, "holds no loan token");
+    }
+
     function test_bad_cover_terms_rejected() public {
         vm.startPrank(r.agent);
         uint64 exp = uint64(block.timestamp + 1 days);
@@ -222,6 +322,10 @@ contract RescueRightTest is Test, DemoSetup {
         RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7000, 6500, 500, 300, exp, 1)); // fee 5%
         vm.expectRevert(RescueRight.BadCover.selector);
         RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 8100, 7500, 50, 300, exp, 1)); // ceiling over trigger
+        vm.expectRevert(RescueRight.BadCover.selector);
+        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7200, 0, 50, 300, exp, 1)); // no floor
+        vm.expectRevert(RescueRight.BadCover.selector);
+        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7200, 6000, 50, 300, exp, 1)); // band over 10 points
         vm.stopPrank();
         vm.prank(r.outsider);
         vm.expectRevert(LiquidatorBase.Unauthorized.selector);
