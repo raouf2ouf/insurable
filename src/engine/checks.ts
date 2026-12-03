@@ -2,7 +2,19 @@
 import type { Recipe } from "./recipe.js";
 import { FEEDS, METRIC_SOURCES } from "./recipe.js";
 
-export type CheckName = "measurable trigger" | "buyer does not control it" | "data to price it" | "loss can be valued" | "independent reading" | "capacity";
+export type CheckName =
+  | "measurable trigger" | "buyer does not control it" | "data to price it" | "loss can be valued" | "independent reading" | "capacity"
+  | "not already triggered";
+
+/** Cover is for what has not happened yet: if today's reading is already past the threshold, there is nothing to insure. */
+export function notYetTriggered(r: Recipe, current: number | null): Check {
+  const name = "not already triggered";
+  if (current === null) return { name, pass: true, why: "no current reading to compare", by: "code" };
+  const past = r.condition.cmp === "below" ? current < r.condition.threshold : current > r.condition.threshold;
+  return past
+    ? { name, pass: false, why: `the reading is already ${current} today, ${r.condition.cmp} ${r.condition.threshold}: that is a certain loss, not a risk`, by: "code" }
+    : { name, pass: true, why: `today ${current}, trigger ${r.condition.cmp} ${r.condition.threshold}`, by: "code" };
+}
 
 export interface Check {
   name: CheckName;

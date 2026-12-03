@@ -5,7 +5,7 @@ import { ask } from "../model/index.js";
 import { Intake, INTAKE_SYSTEM, intakePrompt, Loading, LOADING_SYSTEM, CounterOffer, COUNTER_SYSTEM } from "./prompts.js";
 import { FEEDS, recipeId, reviewedMatch, type Recipe } from "../engine/recipe.js";
 import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
-import { dataExists, independentReading, lossValued, measurable, notControlled, type Check } from "../engine/checks.js";
+import { dataExists, independentReading, lossValued, measurable, notControlled, notYetTriggered, type Check } from "../engine/checks.js";
 import { clampLoading, floorRate, pct, usd, type Floor } from "../engine/pricing.js";
 import { capacity, recipeCapUsd, type CapacityResult } from "../engine/capacity.js";
 import { binance, dvol, ecbFx, llamaPool, morphoUtilization } from "../data/sources.js";
@@ -103,9 +103,15 @@ export async function underwrite(buyer: string, request: string, context: Record
       const dc = dataExists(res.series?.points.length ?? 0, res.years, res.minYears, res.sourceName);
       checks.push(dc);
       step("check", `${dc.pass ? "pass" : "FAIL"}: ${dc.name}`, dc);
-      if (dc.pass && res.series) {
-        bt = backtest(res.series.points, res.series.resolutionSecs, res.btRecipe ?? r);
-        if (res.note) bt.note = res.note;
+      if (dc.pass && res.series && r.trigger.kind !== "loan-ltv") {
+        const now = res.series.points[res.series.points.length - 1].v;
+        const nt = notYetTriggered(r, Number(now.toPrecision(6)));
+        checks.push(nt);
+        step("check", `${nt.pass ? "pass" : "FAIL"}: ${nt.name}`, nt);
+      }
+      if (checks.every((c) => c.pass) && res.series) {
+        bt = backtest(res.series.points, res.series.resolutionSecs, res.btRecipe ?? r, res.relativeTo);
+        if (res.note) bt.note = bt.note ? `${bt.note}; ${res.note}` : res.note;
         volProb = res.volProb;
         step("backtest", `${bt.hits} of ${bt.windows.toLocaleString("en-US")} past ${r.termDays}-day windows would have paid (${pct(bt.hitRate)})`, bt);
       }
@@ -161,7 +167,7 @@ export async function underwrite(buyer: string, request: string, context: Record
     const failed = checks.filter((c) => !c.pass);
     const co = await ask({
       purpose: "counter-offer", system: COUNTER_SYSTEM, schema: CounterOffer,
-      prompt: JSON.stringify({ request, failed, summary: it.summary }),
+      prompt: JSON.stringify({ request, failed, summary: it.summary, coverable: await coverableNow() }),
     });
     d.model.calls++;
     d.model.ms += co.ms;
@@ -170,6 +176,21 @@ export async function underwrite(buyer: string, request: string, context: Record
     step("decision", `REFUSED: ${failed.map((c) => c.name).join(", ") || "no data"}`, co.value);
   }
   return d;
+}
+
+/** What the agent can write today, with current prices, so a counter-offer names a trigger that exists and has not already hit. */
+async function coverableNow() {
+  const prices: Record<string, number> = {};
+  await Promise.all(Object.entries(FEEDS).map(async ([k, f]) => {
+    if (f.history.source !== "binance") return;
+    try {
+      const s = await binance(f.history.symbol, "1h", Math.floor(Date.now() / 1000) - 6 * 3600);
+      prices[k] = s.points[s.points.length - 1].v;
+    } catch {
+      // a missing price only makes the counter-offer vaguer
+    }
+  }));
+  return { feeds: Object.keys(FEEDS), pricesNow: prices, metrics: ["Morpho Blue market utilization", "DefiLlama pool APY or TVL"], loans: "Morpho Blue loans (rescue + gap cover)" };
 }
 
 function family(r: Recipe): string {
@@ -190,6 +211,7 @@ interface Research {
   volProb: number | null;
   note?: string;
   loan?: LoanResearch;
+  relativeTo?: number; // backtest moves from today's spot, not absolute levels
 }
 
 const SINCE_2018 = Date.parse("2018-01-01") / 1000;
@@ -207,8 +229,8 @@ async function research(r: Recipe, context: Record<string, unknown> | undefined,
     const receipts = [s.receipt];
     let volProb: number | null = null;
     let volNote = "";
+    const spot = s.points[s.points.length - 1].v;
     if (!isStable(t.feed!)) {
-      const spot = s.points[s.points.length - 1].v;
       let sigma = realizedVol(s.points.slice(-Math.round((30 * 86400) / s.resolutionSecs)), s.resolutionSecs);
       const base = t.feed!.split("/")[0];
       if (base === "BTC" || base === "ETH") {
@@ -221,7 +243,7 @@ async function research(r: Recipe, context: Record<string, unknown> | undefined,
       volProb = barrierProb(spot, r.condition.threshold, sigma, r.termDays / 365);
       step("research", `spot ${spot}, ${volNote}: P(touch ${r.condition.threshold} in ${r.termDays}d) = ${pct(volProb)}`);
     } else step("research", "stablecoin: no vol model (it mean-reverts); the floor comes from history alone");
-    return { receipts, series: s, years: years(s), minYears: 3, sourceName: s.receipt.source, volProb, note: f.note };
+    return { receipts, series: s, years: years(s), minYears: 3, sourceName: s.receipt.source, volProb, note: f.note, relativeTo: isStable(t.feed!) ? undefined : spot };
   }
 
   if (t.kind === "protocol-metric") {

@@ -50,12 +50,20 @@ const MORPHO_API = "https://blue-api.morpho.org/graphql";
 export async function morphoUtilization(marketId: string, chainId: number, days = 365): Promise<Series> {
   const t0 = Date.now();
   const end = Math.floor(Date.now() / 1000);
-  const query = `{ marketById(marketId:"${marketId}", chainId:${chainId}){ historicalState { utilization(options:{startTimestamp:${end - days * 86400}, endTimestamp:${end}, interval:HOUR}) { x y } } } }`;
   const points = await cached(`morpho-util:${marketId}:${chainId}:${days}:${Math.floor(end / 3600)}`, 3600, async () => {
-    const j = await getJson<{ data: { marketById: { historicalState: { utilization: { x: number; y: number }[] } } } }>(MORPHO_API, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }),
-    });
-    return j.data.marketById.historicalState.utilization.map((p) => ({ t: p.x, v: p.y })).sort((a, b) => a.t - b.t);
+    // the API returns at most 5,000 points per series: hourly history comes in 200-day chunks
+    const out = new Map<number, number>();
+    for (let from = end - days * 86400; from < end; from += 200 * 86400) {
+      const to = Math.min(end, from + 200 * 86400);
+      const query = `{ marketById(marketId:"${marketId}", chainId:${chainId}){ historicalState { utilization(options:{startTimestamp:${from}, endTimestamp:${to}, interval:HOUR}) { x y } } } }`;
+      const j = await getJson<{ data?: { marketById?: { historicalState?: { utilization?: { x: number; y: number }[] } } }; errors?: { message: string }[] }>(MORPHO_API, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }),
+      });
+      const u = j.data?.marketById?.historicalState?.utilization;
+      if (!u) throw new Error(`Morpho API: ${j.errors?.[0]?.message ?? "no utilization history"}`);
+      for (const p of u) if (p.y !== null) out.set(p.x, p.y);
+    }
+    return [...out.entries()].map(([t, v]) => ({ t, v })).sort((a, b) => a.t - b.t);
   });
   return { points, resolutionSecs: 3600, receipt: receiptFor("Morpho API", MORPHO_API, `market ${marketId.slice(0, 10)}… utilization, hourly`, points, t0) };
 }

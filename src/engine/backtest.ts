@@ -50,7 +50,13 @@ export function payoutFrac(r: Recipe, reading: number): number {
   return Math.max(0, Math.min(1, (notional * dist) / ref / r.coverUsd));
 }
 
-export function backtest(points: Point[], resolutionSecs: number, r: Recipe): Backtest {
+/**
+ * `relativeTo`: for price levels that only mean something relative to today (BTC at $2,000, EUR/USD at 1.25), each past window is
+ * rescaled so it starts at today's spot: the test asks "how often did the price move this far in this long", not "how often was
+ * it at this level". Stablecoin pegs and protocol metrics are absolute (no rescaling).
+ */
+export function backtest(points: Point[], resolutionSecs: number, r: Recipe, relativeTo?: number): Backtest {
+  if (relativeTo !== undefined) return backtestRelative(points, resolutionSecs, r, relativeTo);
   const read = rolling(points, resolutionSecs, r);
   const past = (x: number) => (r.condition.cmp === "below" ? x < r.condition.threshold : x > r.condition.threshold);
   const termSecs = r.termDays * 86400;
@@ -88,6 +94,40 @@ export function backtest(points: Point[], resolutionSecs: number, r: Recipe): Ba
     severityGivenHit: hits ? sumFrac / hits : 0,
     episodes: hitDays.map((h) => ({ date: day(h.t), reading: h.reading })).slice(-8),
     from: day(points[0].t), to: day(points[points.length - 1].t), years,
+  };
+}
+
+function backtestRelative(points: Point[], resolutionSecs: number, r: Recipe, spot: number): Backtest {
+  const read = rolling(points, resolutionSecs, r);
+  const below = r.condition.cmp === "below";
+  const past = (x: number) => (below ? x < r.condition.threshold : x > r.condition.threshold);
+  const termSecs = r.termDays * 86400;
+  let windows = 0, hits = 0, sumFrac = 0;
+  const episodes: { t: number; reading: number }[] = [];
+  let j0 = 0;
+  for (let start = points[0].t; start + termSecs <= points[points.length - 1].t; start += 86400) {
+    while (j0 < points.length && points[j0].t < start) j0++;
+    const k = spot / points[j0].v; // this window, replayed from today's price
+    let worst: number | null = null;
+    for (let j = j0; j < points.length && points[j].t < start + termSecs; j++) {
+      const x = read[j] * k;
+      if (Number.isNaN(x) || !past(x)) continue;
+      if (worst === null || (below ? x < worst : x > worst)) worst = x;
+    }
+    windows++;
+    if (worst !== null) {
+      hits++;
+      sumFrac += payoutFrac(r, worst);
+      const last = episodes[episodes.length - 1];
+      if (!last || start - last.t > r.termDays * 86400) episodes.push({ t: start, reading: worst });
+    }
+  }
+  const years = (points[points.length - 1].t - points[0].t) / (365.25 * 86400);
+  return {
+    windows, hits, hitRate: windows ? hits / windows : 0, meanPayoutFrac: windows ? sumFrac / windows : 0, severityGivenHit: hits ? sumFrac / hits : 0,
+    episodes: episodes.map((h) => ({ date: day(h.t), reading: h.reading })).slice(-8),
+    from: day(points[0].t), to: day(points[points.length - 1].t), years,
+    note: `each past ${r.termDays}-day window replayed from today's price ${spot}`,
   };
 }
 

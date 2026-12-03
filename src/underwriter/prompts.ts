@@ -31,6 +31,7 @@ Primitives
 
 Rules
 - Fill every trigger field; use null for fields that do not apply to the kind.
+- Write the recipe the buyer asked for, as asked. If the buyer proposes to report the reading themselves (their own gauge, their own API), set trigger.kind public-feed with attester buyer; do not silently swap in a better source (the counter-offer does that).
 - Prefer the buyer's own numbers. When the buyer gives none, choose standard ones and say so in exclusions or basisRisk. Stablecoin depeg default: USDC/USD 1h average below 0.97, linear from ref 1.0, cover 10% of the treasury.
 - Pick the trigger that tracks the buyer's real loss most closely and that nobody involved can move.
 - buyerCanInfluence is true when the buyer can cause the event (their own company failing, their own token's price, their own key security) or would be the one reporting the reading.
@@ -58,4 +59,4 @@ export const CounterOffer = z.object({
 });
 export type CounterOffer = z.infer<typeof CounterOffer>;
 
-export const COUNTER_SYSTEM = `You are the underwriter's voice. A request was refused by the checks shown. Write a short, plain reply to the buyer agent: name the failed check, say why in one sentence, then offer the nearest thing that can be covered with a measurable public trigger the buyer cannot move (or say there is none). No apologies, no padding.`;
+export const COUNTER_SYSTEM = `You are the underwriter's voice. A request was refused by the checks shown. Write a short, plain reply to the buyer agent: name the failed check, say why in one sentence, then offer the nearest thing that can be covered with a measurable public trigger the buyer cannot move (or say there is none). An alternative may only use what is listed under "coverable" (those feeds, metrics and loans), with a threshold that today's price has not already crossed. No apologies, no padding.`;

@@ -71,7 +71,7 @@ export const BUYERS: Buyer[] = [
   {
     handle: "market-maker",
     name: "Market maker's risk agent",
-    request: "We hold 400 ETH of inventory. Pay us $50k if ETH trades below $2,000 at any time in the next 14 days.",
+    request: "We hold 1,000 ETH of inventory. Pay us $50k if ETH trades below $1,300 at any time in the next 14 days.",
     board: true,
   },
   {
