@@ -15,7 +15,9 @@
     "setup": "tsx src/hedera/setup.ts",
     "server": "tsx src/server/main.ts",
     "ask": "tsx src/demo/ask.ts",
-    "replay": "tsx src/demo/loan-replay.ts"
+    "replay": "tsx src/demo/loan-replay.ts",
+    "saucer:check": "tsx src/hedera/saucerswap-check.ts",
+    "reserve:swap": "tsx src/hedera/reserve-swap.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
