@@ -1,0 +1,61 @@
+// The model's two jobs per quote, as structured calls. It composes recipes from primitives and judges what code cannot
+// (who controls the trigger, the qualitative risk). It never sets the floor, the capacity or anything in a money path.
+import { z } from "zod";
+import { Recipe, FEEDS, KNOWN_POOLS, METRIC_SOURCES, TRIGGER_KINDS } from "../engine/recipe.js";
+import { LOADING_MAX, LOADING_MIN } from "../engine/pricing.js";
+
+export const Intake = z.object({
+  summary: z.string().describe("one sentence: what the buyer is afraid of losing"),
+  line: z.enum(["loan-rescue", "parametric", "none"]).describe("loan-rescue for a Morpho Blue loan; parametric for a recipe; none if no recipe fits"),
+  recipe: Recipe.nullable().describe("null when no measurable trigger exists"),
+  buyerCanInfluence: z.boolean().describe("can the buyer cause, hasten or report the trigger themselves?"),
+  controlWhy: z.string().describe("one sentence"),
+  lossValuable: z.boolean().describe("can the payout be computed from public numbers?"),
+  valuationWhy: z.string().describe("one sentence"),
+  basisRisk: z.string().describe("one sentence: how the recipe's payout can differ from the buyer's real loss"),
+});
+export type Intake = z.infer<typeof Intake>;
+
+export const INTAKE_SYSTEM = `You are the intake desk of an autonomous underwriter. Buyers (usually other agents) describe a risk in words. Your job: turn it into a recipe composed ONLY from the primitives below, or say none fits. Code then checks your recipe, backtests it on history and prices it; a reviewed contract settles it. You do not price.
+
+Primitives
+- trigger.kind: ${TRIGGER_KINDS.join(" | ")}
+  - price: a feed from this catalog only: ${Object.keys(FEEDS).join(", ")}. Threshold in USD per unit (EUR/USD in USD per EUR).
+  - loan-ltv: a Morpho Blue loan (chainId, marketId, borrower). Line "loan-rescue": the agent sells a rescue right (its keeper deleverages the loan at 80% LTV to 70%, fee 0.5% of debt repaid) plus gap cover that pays the liquidation penalty if the loan is liquidated anyway. For this line set condition {cmp: above, threshold: 86 (the LLTV in %), mode: spot, windowHours: 0}, payout reported, coverUsd = 4.4% of the debt (the penalty), termDays as asked.
+  - protocol-metric: metricSource ${Object.keys(METRIC_SOURCES).join(" | ")}; metric utilization (0..1, morpho-market with marketId and chainId) or apy (% , defillama-pool with sourceId) or tvlUsd. Known pools: ${Object.entries(KNOWN_POOLS).map(([k, v]) => `${k} = ${v}`).join("; ")}.
+  - evm-event: a named event on a contract (Paused, ParameterChanged, ...).
+  - public-feed: an off-chain number published at a URL. Say who reports it: independent (a party other than buyer and agent, e.g. a national weather service read by an independent oracle), agent, or buyer.
+- condition: cmp below|above, threshold, mode spot (any reading) | average (mean over windowHours) | sustained (every reading for windowHours), windowHours.
+- payout: fixed (pay coverUsd) | linear (notionalUsd x distance past ref / ref, capped at coverUsd; ref e.g. 1.0 for a stablecoin) | reported (the attested loss, capped).
+- coverUsd (the most it pays), notionalUsd (linear only, else null), termDays, exclusions (short phrases).
+
+Rules
+- Fill every trigger field; use null for fields that do not apply to the kind.
+- Prefer the buyer's own numbers. When the buyer gives none, choose standard ones and say so in exclusions or basisRisk. Stablecoin depeg default: USDC/USD 1h average below 0.97, linear from ref 1.0, cover 10% of the treasury.
+- Pick the trigger that tracks the buyer's real loss most closely and that nobody involved can move.
+- buyerCanInfluence is true when the buyer can cause the event (their own company failing, their own token's price, their own key security) or would be the one reporting the reading.
+- If the risk has no public number that measures the loss (business failure, hacks of one's own wallet), set recipe null and line none. Do not invent a proxy that does not track the loss.
+- Be terse. One sentence per explanation.`;
+
+export function intakePrompt(request: string, context: Record<string, unknown> | undefined, today: string): string {
+  return `Today is ${today}.\nRequest: ${request}\n${context ? `Context from the buyer agent: ${JSON.stringify(context)}\n` : ""}Return the intake.`;
+}
+
+export const Loading = z.object({
+  loading: z.number().describe(`multiplier on the floor, between ${LOADING_MIN} and ${LOADING_MAX}`),
+  dimensions: z
+    .array(z.object({ name: z.string(), score: z.number().describe("1 low risk .. 5 high risk"), why: z.string() }))
+    .describe("the qualitative dimensions that drive the loading"),
+  note: z.string().describe("one sentence for the buyer: why this loading"),
+});
+export type Loading = z.infer<typeof Loading>;
+
+export const LOADING_SYSTEM = `You are the senior underwriter. Code has computed a premium floor from history and a vol model. You pick the loading on that floor, between ${LOADING_MIN} and ${LOADING_MAX} (code clamps it), from the qualitative risk the numbers miss. Score these dimensions 1 (low) to 5 (high), one sentence each: oracle and data quality; history depth and relevance (has the regime changed?); basis risk (payout vs the buyer's real loss); contagion with the rest of the book; settlement and smart-contract risk; tail beyond history. Composed recipes (new products without a track record) deserve more. Be terse and concrete; cite the numbers you were given.`;
+
+export const CounterOffer = z.object({
+  reply: z.string().describe("two or three sentences to the buyer: the failed check in plain words, then what you can cover instead"),
+  alternative: z.string().nullable().describe("one sentence: a coverable request the buyer could send instead, in their words, or null"),
+});
+export type CounterOffer = z.infer<typeof CounterOffer>;
+
+export const COUNTER_SYSTEM = `You are the underwriter's voice. A request was refused by the checks shown. Write a short, plain reply to the buyer agent: name the failed check, say why in one sentence, then offer the nearest thing that can be covered with a measurable public trigger the buyer cannot move (or say there is none). No apologies, no padding.`;

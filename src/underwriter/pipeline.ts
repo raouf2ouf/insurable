@@ -1,0 +1,241 @@
+// One request in, one decision out: a quote with a price and capacity, or a refusal naming the failed check.
+// Model calls per request: 2 (intake, then loading or counter-offer).
+import { randomUUID } from "node:crypto";
+import { ask } from "../model/index.js";
+import { Intake, INTAKE_SYSTEM, intakePrompt, Loading, LOADING_SYSTEM, CounterOffer, COUNTER_SYSTEM } from "./prompts.js";
+import { FEEDS, recipeId, reviewedMatch, type Recipe } from "../engine/recipe.js";
+import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
+import { dataExists, independentReading, lossValued, measurable, notControlled, type Check } from "../engine/checks.js";
+import { clampLoading, floorRate, pct, usd, type Floor } from "../engine/pricing.js";
+import { capacity, recipeCapUsd, type CapacityResult } from "../engine/capacity.js";
+import { binance, dvol, ecbFx, llamaPool, morphoUtilization } from "../data/sources.js";
+import type { Receipt, Series } from "../data/series.js";
+import { researchLoan, type LoanResearch } from "./loan.js";
+import { book, trackRecord, reserve } from "./book.js";
+
+export interface Step {
+  at: number;
+  kind: "received" | "model" | "research" | "check" | "backtest" | "price" | "decision" | "log" | "error";
+  title: string;
+  detail?: unknown;
+  link?: string;
+}
+
+export interface Decision {
+  id: string;
+  buyer: string;
+  request: string;
+  at: string;
+  verdict: "quote" | "refuse";
+  summary: string;
+  line: Intake["line"];
+  recipe: Recipe | null;
+  recipeId: `0x${string}` | null;
+  product: string; // reviewed recipe name, or "composed: <title>"
+  composed: boolean;
+  checks: Check[];
+  research: Receipt[];
+  backtest?: Backtest;
+  volProb?: number | null;
+  floor?: Floor;
+  loading?: Loading & { clamped: boolean; applied: number };
+  premiumUsd?: number;
+  coverUsd?: number;
+  requestedCoverUsd?: number;
+  capacity?: CapacityResult;
+  counter?: CounterOffer;
+  loan?: LoanResearch;
+  basisRisk?: string;
+  model: { calls: number; ms: number; backend: string };
+  steps: Step[];
+}
+
+type Emit = (s: Step) => void;
+
+export async function underwrite(buyer: string, request: string, context: Record<string, unknown> | undefined, emit: Emit = () => {}): Promise<Decision> {
+  const steps: Step[] = [];
+  const step = (kind: Step["kind"], title: string, detail?: unknown, link?: string) => {
+    const s = { at: Date.now(), kind, title, detail, link };
+    steps.push(s);
+    emit(s);
+  };
+  const d: Decision = {
+    id: randomUUID().slice(0, 8), buyer, request, at: new Date().toISOString(), verdict: "refuse", summary: "", line: "none",
+    recipe: null, recipeId: null, product: "", composed: false, checks: [], research: [], model: { calls: 0, ms: 0, backend: "" }, steps,
+  };
+  step("received", `request from ${buyer}`, { request });
+
+  // 1. the model turns words into a recipe (or says none fits)
+  const intake = await ask({ purpose: "intake", system: INTAKE_SYSTEM, prompt: intakePrompt(request, context, d.at.slice(0, 10)), schema: Intake });
+  d.model = { calls: 1, ms: intake.ms, backend: `${intake.backend}:${intake.model}` };
+  const it = intake.value;
+  d.summary = it.summary;
+  d.line = it.line;
+  d.recipe = it.recipe;
+  d.basisRisk = it.basisRisk;
+  step("model", it.recipe ? `composed recipe: ${it.recipe.title}` : "no recipe fits", { ...it, ms: intake.ms });
+
+  const r = it.recipe;
+  if (r) {
+    d.recipeId = recipeId(r);
+    const rev = reviewedMatch(r);
+    d.composed = !rev && r.trigger.kind !== "loan-ltv";
+    d.product = rev ? rev.name : `composed: ${r.title}`;
+  }
+
+  // 2. the checks code can run before research
+  const checks: Check[] = [
+    measurable(r),
+    notControlled(it.buyerCanInfluence, it.controlWhy, r),
+    lossValued(r, it.lossValuable, it.valuationWhy),
+    independentReading(r),
+  ];
+  for (const c of checks) step("check", `${c.pass ? "pass" : "FAIL"}: ${c.name}`, c);
+
+  // 3. research and backtest, only when the request can still be written
+  let bt: Backtest | undefined;
+  let volProb: number | null = null;
+  if (r && checks.every((c) => c.pass)) {
+    try {
+      const res = await research(r, context, step);
+      d.research.push(...res.receipts);
+      d.loan = res.loan;
+      const dc = dataExists(res.series?.points.length ?? 0, res.years, res.minYears, res.sourceName);
+      checks.push(dc);
+      step("check", `${dc.pass ? "pass" : "FAIL"}: ${dc.name}`, dc);
+      if (dc.pass && res.series) {
+        bt = backtest(res.series.points, res.series.resolutionSecs, res.btRecipe ?? r);
+        if (res.note) bt.note = res.note;
+        volProb = res.volProb;
+        step("backtest", `${bt.hits} of ${bt.windows.toLocaleString("en-US")} past ${r.termDays}-day windows would have paid (${pct(bt.hitRate)})`, bt);
+      }
+    } catch (e) {
+      const c: Check = { name: "data to price it", pass: false, why: `research failed: ${(e as Error).message}`, by: "code" };
+      checks.push(c);
+      step("error", c.why);
+    }
+  }
+
+  // 4. capacity
+  if (r && bt) {
+    const rev = reviewedMatch(r);
+    const track = d.recipeId ? await trackRecord(d.recipeId) : { settledClean: 0 };
+    const cap = recipeCapUsd(rev ? rev.seedCapUsd : r.trigger.kind === "loan-ltv" ? 50_000 : null, track);
+    const res = await reserve();
+    d.capacity = capacity(res.usd, await book(), family(r), cap);
+    d.requestedCoverUsd = r.coverUsd;
+    d.coverUsd = Math.min(r.coverUsd, d.capacity.allowedUsd);
+    const ok = d.coverUsd > 0;
+    const capCheck: Check = {
+      name: "capacity", pass: ok, by: "code",
+      why: d.coverUsd < r.coverUsd
+        ? `can write ${usd(d.coverUsd)} of the ${usd(r.coverUsd)} asked: ${d.capacity.binding}${d.composed ? ` (new product: starts small, grows with its HCS track record of ${track.settledClean} settled)` : ""}`
+        : `${usd(r.coverUsd)} fits: ${d.capacity.binding}`,
+    };
+    checks.push(capCheck);
+    step("check", `${ok ? "pass" : "FAIL"}: capacity`, capCheck);
+  }
+  d.checks = checks;
+  const passed = checks.every((c) => c.pass) && !!bt;
+
+  // 5. price: floor by code, loading by the model within bounds
+  if (passed && r && bt) {
+    const floor = floorRate(bt, volProb);
+    d.floor = floor;
+    d.backtest = bt;
+    d.volProb = volProb;
+    step("price", `floor ${pct(floor.rate)} of cover`, floor);
+    const lp = await ask({
+      purpose: "loading", system: LOADING_SYSTEM, schema: Loading,
+      prompt: JSON.stringify({ request, recipe: r, product: d.product, composed: d.composed, backtest: { ...bt, episodes: bt.episodes }, volProb, floor, basisRisk: it.basisRisk, loan: d.loan ?? null }),
+    });
+    d.model.calls++;
+    d.model.ms += lp.ms;
+    const { loading, clamped } = clampLoading(lp.value.loading, d.composed);
+    d.loading = { ...lp.value, applied: loading, clamped };
+    d.premiumUsd = Math.max(1, d.coverUsd! * floor.rate * loading);
+    d.verdict = "quote";
+    step("model", `loading ×${loading.toFixed(2)}${clamped ? ` (model said ×${lp.value.loading}, clamped by code)` : ""}`, d.loading);
+    step("decision", `QUOTE: cover ${usd(d.coverUsd!)} for ${usd(d.premiumUsd)} (${pct(d.premiumUsd / d.coverUsd!)}), ${r.termDays} days`);
+  } else {
+    const failed = checks.filter((c) => !c.pass);
+    const co = await ask({
+      purpose: "counter-offer", system: COUNTER_SYSTEM, schema: CounterOffer,
+      prompt: JSON.stringify({ request, failed, summary: it.summary }),
+    });
+    d.model.calls++;
+    d.model.ms += co.ms;
+    d.counter = co.value;
+    d.backtest = bt;
+    step("decision", `REFUSED: ${failed.map((c) => c.name).join(", ") || "no data"}`, co.value);
+  }
+  return d;
+}
+
+function family(r: Recipe): string {
+  const t = r.trigger;
+  if (t.kind === "price") return t.feed ?? "price";
+  if (t.kind === "loan-ltv") return `loans ${t.marketId?.slice(0, 10)}`;
+  if (t.kind === "protocol-metric") return `${t.metricSource} ${(t.sourceId ?? t.marketId ?? "").slice(0, 10)}`;
+  return t.kind;
+}
+
+interface Research {
+  receipts: Receipt[];
+  series: Series | null;
+  btRecipe?: Recipe; // when the backtest runs on a derived series (loan gaps)
+  years: number;
+  minYears: number;
+  sourceName: string;
+  volProb: number | null;
+  note?: string;
+  loan?: LoanResearch;
+}
+
+const SINCE_2018 = Date.parse("2018-01-01") / 1000;
+const isStable = (feed: string) => /^(USDC|USDT|DAI)\//.test(feed);
+
+async function research(r: Recipe, context: Record<string, unknown> | undefined, step: (k: Step["kind"], t: string, d?: unknown, l?: string) => void): Promise<Research> {
+  const t = r.trigger;
+  const years = (s: Series) => (s.points.length ? (s.points[s.points.length - 1].t - s.points[0].t) / (365.25 * 86400) : 0);
+  const note = (s: Series) => step("research", `${s.receipt.source}: ${s.receipt.what}, ${s.receipt.points.toLocaleString("en-US")} points`, s.receipt);
+
+  if (t.kind === "price") {
+    const f = FEEDS[t.feed!];
+    const s = f.history.source === "binance" ? await binance(f.history.symbol, "1h", SINCE_2018) : await ecbFx(f.history.base, f.history.quote, "1999-01-04");
+    note(s);
+    const receipts = [s.receipt];
+    let volProb: number | null = null;
+    let volNote = "";
+    if (!isStable(t.feed!)) {
+      const spot = s.points[s.points.length - 1].v;
+      let sigma = realizedVol(s.points.slice(-Math.round((30 * 86400) / s.resolutionSecs)), s.resolutionSecs);
+      const base = t.feed!.split("/")[0];
+      if (base === "BTC" || base === "ETH") {
+        const dv = await dvol(base);
+        note(dv);
+        receipts.push(dv.receipt);
+        sigma = Math.max(sigma, dv.points[dv.points.length - 1].v / 100);
+        volNote = `implied vol (Deribit DVOL) ${(sigma * 100).toFixed(0)}%`;
+      } else volNote = `30-day realized vol ${(sigma * 100).toFixed(0)}%`;
+      volProb = barrierProb(spot, r.condition.threshold, sigma, r.termDays / 365);
+      step("research", `spot ${spot}, ${volNote}: P(touch ${r.condition.threshold} in ${r.termDays}d) = ${pct(volProb)}`);
+    } else step("research", "stablecoin: no vol model (it mean-reverts); the floor comes from history alone");
+    return { receipts, series: s, years: years(s), minYears: 3, sourceName: s.receipt.source, volProb, note: f.note };
+  }
+
+  if (t.kind === "protocol-metric") {
+    let s: Series;
+    if (t.metricSource === "morpho-market") s = await morphoUtilization(t.marketId!, t.chainId ?? 8453, 730);
+    else s = await llamaPool(t.sourceId!, t.metric === "tvlUsd" ? "tvlUsd" : "apy");
+    note(s);
+    return { receipts: [s.receipt], series: s, years: years(s), minYears: 0.9, sourceName: s.receipt.source, volProb: null, note: "protocol metrics have short histories: the loading carries the rest" };
+  }
+
+  if (t.kind === "loan-ltv") {
+    const loan = await researchLoan(r, context, step);
+    return { receipts: loan.receipts, series: loan.gapSeries, btRecipe: loan.gapRecipe, years: years(loan.gapSeries), minYears: 3, sourceName: "Binance BTC hourly", volProb: loan.gapVolProb, loan, note: loan.gapNote };
+  }
+
+  return { receipts: [], series: null, years: 0, minYears: 1, sourceName: `${t.kind} history`, volProb: null };
+}
