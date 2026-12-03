@@ -26,9 +26,9 @@ interface IOracleFork {
 
 /// A real borrower, replayed. On 2026-12-03 Base Morpho cbBTC/USDC (LLTV 86%) borrower 0x72e5...6139 held 17.32 cbBTC against
 /// 758,773 USDC. The oracle took the loan past 80% LTV at block 65,502,076 (09:39:50 UTC, LTV 81.16%); it was liquidated at
-/// block 65,560,762 (12:15 UTC, tx 0x43ee...ad53) and lost $33,234. This test forks Base 50 blocks (10 s) after the crossing,
+/// block 65,560,762 (12:55:28 UTC, tx 0x43ee...ad53) and lost $33,234. This test forks Base 50 blocks (10 s) after the crossing,
 /// gives the agent the rescue right the cover would have sold, rescues through the real Uniswap v3 pool, then checks the loan
-/// against the 12:15 oracle price. Needs BASE_RPC_URL (an archive endpoint); skipped without it.
+/// against the 12:55 oracle price. Needs BASE_RPC_URL (an archive endpoint); skipped without it.
 contract ForkReplayTest is Test {
     address constant MORPHO = 0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb;
     address constant USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
@@ -108,11 +108,11 @@ contract ForkReplayTest is Test {
         assertLt(saleValue - repay - surplus, 33_234e6, "cheaper than the penalty");
         assertLe(afterLtv, 7600);
 
-        // 2h35m later the oracle read 51,019 and the real loan was liquidated. The rescued loan at that price:
+        // 3h15m later the oracle read 51,019 and the real loan was liquidated. The rescued loan at that price:
         vm.mockCall(ORACLE, abi.encodeWithSignature("price()"), abi.encode(PRICE_AT_LIQUIDATION));
-        uint256 at1215 = debtAfter * 10_000 / (collAfter * PRICE_AT_LIQUIDATION / 1e36);
-        console2.log("LTV at the 12:15 price (bps)", at1215);
-        assertLt(at1215, 8600, "not liquidatable at 12:15");
+        uint256 at1255 = debtAfter * 10_000 / (collAfter * PRICE_AT_LIQUIDATION / 1e36);
+        console2.log("LTV at the 12:55 price (bps)", at1255);
+        assertLt(at1255, 8600, "not liquidatable at 12:55");
         vm.expectRevert(bytes("position is healthy"));
         IMorphoFork(MORPHO).liquidate(mp, BORROWER, 1e6, 0, "");
     }
