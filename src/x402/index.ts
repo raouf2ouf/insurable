@@ -79,21 +79,26 @@ export async function requirements(tinybars: bigint, description: string): Promi
 }
 
 export type Gate =
-  | { paid: false; status: 402; headers: Record<string, string>; body: PaymentRequired }
-  | { paid: false; status: 402; headers: Record<string, string>; body: { error: string } }
-  | { paid: true; settlement: SettleResponse; headers: Record<string, string>; payer: string };
+  | { verified: false; status: 402; headers: Record<string, string>; body: PaymentRequired | { error: string } }
+  | { verified: true; payload: PaymentPayload; req: PaymentRequirements; payer: string };
 
-/** The x402 gate for one request: 402 with requirements, or verify + settle the payment carried in the header. */
+/** The x402 gate for one request: 402 with requirements, or verify the payment carried in the header (settled later). */
 export async function gate(paymentHeader: string | undefined, req: PaymentRequirements, resourceUrl: string): Promise<Gate> {
   const required: PaymentRequired = { x402Version: 2, resource: { url: resourceUrl, description: String(req.extra?.description ?? ""), mimeType: "application/json" }, accepts: [req] };
-  if (!paymentHeader) return { paid: false, status: 402, headers: { "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required) }, body: required };
+  if (!paymentHeader) return { verified: false, status: 402, headers: { "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required) }, body: required };
   const payload = decodePaymentSignatureHeader(paymentHeader);
-  const f = getFacilitator();
-  const v = await f.verify(payload, req);
-  if (!v.isValid) return { paid: false, status: 402, headers: { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({ ...required, error: v.invalidReason }) }, body: { error: `payment invalid: ${v.invalidReason} ${v.invalidMessage ?? ""}` } };
-  const s = await f.settle(payload, req);
-  if (!s.success) return { paid: false, status: 402, headers: {}, body: { error: `settlement failed: ${s.errorReason} ${s.errorMessage ?? ""}` } };
-  return { paid: true, settlement: s, headers: { "PAYMENT-RESPONSE": encodePaymentResponseHeader(s) }, payer: s.payer ?? "" };
+  const v = await getFacilitator().verify(payload, req);
+  if (!v.isValid) {
+    return { verified: false, status: 402, headers: { "PAYMENT-REQUIRED": encodePaymentRequiredHeader({ ...required, error: v.invalidReason }) }, body: { error: `payment invalid: ${v.invalidReason} ${v.invalidMessage ?? ""}` } };
+  }
+  return { verified: true, payload, req, payer: (v as { payer?: string }).payer ?? "" };
+}
+
+/** Settles a verified payment. Called only after the paid work succeeded, so a failed bind never charges the buyer. */
+export async function settle(payload: PaymentPayload, req: PaymentRequirements): Promise<{ ok: true; settlement: SettleResponse; headers: Record<string, string> } | { ok: false; error: string }> {
+  const s = await getFacilitator().settle(payload, req);
+  if (!s.success) return { ok: false, error: `settlement failed: ${s.errorReason} ${s.errorMessage ?? ""}` };
+  return { ok: true, settlement: s, headers: { "PAYMENT-RESPONSE": encodePaymentResponseHeader(s) } };
 }
 
 /** A buyer agent's fetch: pays 402s from its own Hedera account with the official client scheme. */

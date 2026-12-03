@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { ROOT, config } from "../config.js";
 import { publish, subscribe, past } from "../bus.js";
 import { underwrite, type Decision } from "../underwriter/pipeline.js";
-import { bind, logDecision, premiumTinybars } from "../underwriter/bind.js";
-import { gate, requirements } from "../x402/index.js";
+import { bind, hcs, logDecision, premiumTinybars } from "../underwriter/bind.js";
+import { gate, requirements, settle } from "../x402/index.js";
 import { loadDeployment } from "../hedera/deployments.js";
 import { book, reserve } from "../underwriter/book.js";
 import { BUYERS } from "../demo/buyers.js";
@@ -16,6 +16,15 @@ import { stopFork } from "../keeper/fork.js";
 import { txLink } from "../hedera/client.js";
 
 const decisions = new Map<string, Decision>();
+const bound = new Set<string>();
+
+// One agent account signs every bind: run them one at a time (nonces, capacity reads).
+let queue: Promise<unknown> = Promise.resolve();
+function serially<T>(fn: () => Promise<T>): Promise<T> {
+  const p = queue.then(fn, fn);
+  queue = p.catch(() => undefined);
+  return p;
+}
 export const getDecision = (id: string) => decisions.get(id);
 
 async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -80,15 +89,28 @@ const server = createServer(async (req, res) => {
       const tinybars = await premiumTinybars(d);
       const r = await requirements(tinybars, `premium for policy quote ${d.id}: ${d.recipe!.title}`);
       const g = await gate(req.headers["payment-signature"] as string | undefined ?? req.headers["x-payment"] as string | undefined, r, url.toString());
-      if (!g.paid) {
+      if (!g.verified) {
         publish({ lane: d.buyer, kind: "x402", title: `402: premium ${(Number(tinybars) / 1e8).toFixed(4)} HBAR to ${r.payTo}` });
         return json(res, g.status, g.body, g.headers);
       }
-      const txId = (g.settlement as { transaction?: string }).transaction;
-      publish({ lane: d.buyer, kind: "x402", title: `premium paid over x402 by ${g.payer}`, link: txId ? txLink(txId) : undefined, chain: "hedera" });
-      const bound = await bind(d, { txId, payer: g.payer });
-      if (d.recipe!.trigger.kind === "loan-ltv") await bindLoan(bound.policy.serial, d.recipe!.termDays);
-      return json(res, 200, { policy: bound.policy, links: bound.links }, g.headers);
+      if (bound.has(d.id)) return json(res, 409, { error: "already bound" });
+      publish({ lane: d.buyer, kind: "x402", title: `payment from ${g.payer} verified; binding before settling` });
+      // verify -> bind -> settle: if binding fails, the buyer is never charged
+      const b = await serially(async () => {
+        const out = await bind(d, { payer: g.payer });
+        if (d.recipe!.trigger.kind === "loan-ltv") await bindLoan(out.policy.serial, d.recipe!.termDays);
+        return out;
+      });
+      bound.add(d.id);
+      const s = await settle(g.payload, g.req);
+      if (!s.ok) {
+        publish({ lane: d.buyer, kind: "error", title: `policy #${b.policy.serial} bound but premium ${s.error}` });
+        return json(res, 402, { error: s.error, policy: b.policy });
+      }
+      const txId = (s.settlement as { transaction?: string }).transaction;
+      publish({ lane: d.buyer, kind: "x402", title: `premium settled over x402 (${g.payer} → ${r.payTo})`, link: txId ? txLink(txId) : undefined, chain: "hedera" });
+      await hcs(d.buyer, { t: "premium", q: d.id, serial: b.policy.serial, x402: txId ?? null, tinybars: Number(tinybars) });
+      return json(res, 200, { policy: b.policy, links: b.links }, s.headers);
     }
     const dm = url.pathname.match(/^\/api\/demo\/buyer\/([\w-]+)$/);
     if (req.method === "POST" && dm) {
