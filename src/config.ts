@@ -75,7 +75,7 @@ const hederaTestnet: HederaNet = {
 const baseFork: EvmNet = {
   name: "base-fork",
   chainId: 8453,
-  rpcUrl: process.env.ANVIL_URL ?? "http://127.0.0.1:8546", // 8545 is the Hedera local node's mirror web3
+  rpcUrl: process.env.ANVIL_URL ?? "http://127.0.0.1:18545", // 8545-8547 belong to the Hedera local node
   explorer: (kind, id) => `local-fork:${kind}/${id}`,
   morpho: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
   uniswapV3Router: "0x2626664c2603336E57B271c5C0b26F421741e481",

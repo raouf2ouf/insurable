@@ -34,9 +34,9 @@ export function baseClients(keyHex: Hex) {
 }
 
 /** ABI and creation bytecode from Foundry's out/ (built from contracts/src, the reviewed code). */
-export function artifact(name: string): { abi: Abi; bytecode: Hex } {
+export function artifact(name: string): { abi: Abi; bytecode: Hex; deployedBytecode: Hex } {
   const j = JSON.parse(readFileSync(resolve(ROOT, `contracts/out/${name}.sol/${name}.json`), "utf8"));
-  return { abi: j.abi, bytecode: j.bytecode.object };
+  return { abi: j.abi, bytecode: j.bytecode.object, deployedBytecode: j.deployedBytecode.object };
 }
 
 /** On Hedera, msg.value and balances inside contracts are tinybars (1e8 per HBAR); the relay takes value in weibars (1e18). */
