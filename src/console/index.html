@@ -83,7 +83,7 @@
 <div class="controls">
   <button class="primary" onclick="post('/api/demo/buyer/btc-borrower')">1 · BTC loan (real, 2026-12-03)</button>
   <button onclick="post('/api/demo/loan/replay')">Replay the crash</button>
-  <button onclick="post('/api/demo/board')">2 · Board: 8 requests</button>
+  <button onclick="post('/api/demo/board')">2 · Board: 9 requests</button>
   <button onclick="post('/api/demo/depeg/claim')">Depeg claim (SVB replay)</button>
   <span class="note" id="scale"></span>
 </div>
@@ -192,7 +192,11 @@ function card(d) {
 
 function onLaneEvent(e) {
   const el = lane(e.lane);
-  if (e.kind === "buyer" && e.title.includes(" asks: ")) { el.querySelector(".req").textContent = e.title.split(" asks: ")[1]; el.querySelector(".who").textContent = e.title.split(" (")[0]; return; }
+  if (e.kind === "buyer" && e.title.includes(" asks: ")) {
+    // a new run of the same buyer starts a clean lane
+    el.querySelector(".steps").innerHTML = ""; el.querySelector("[data-card]").innerHTML = "";
+    const v = el.querySelector(".verdict"); v.className = "verdict working"; v.textContent = "working…";
+    el.querySelector(".req").textContent = e.title.split(" asks: ")[1]; el.querySelector(".who").textContent = e.title.split(" (")[0]; return; }
   if (e.kind === "quote" && e.detail) {
     const d = e.detail;
     const v = el.querySelector(".verdict");
@@ -224,6 +228,7 @@ function onKeeper(e) {
     drawChart();
     return;
   }
+  if (e.title.startsWith("replaying ")) { ticks.length = 0; first = null; drawChart(); }
   const f = $("keeper");
   if (f.querySelector(".empty")) f.innerHTML = "";
   const div = document.createElement("div");
@@ -257,6 +262,9 @@ function onHcs(e) {
 }
 
 const es = new EventSource("/api/events");
+// the server replays its whole history on connect: after a reconnect (e.g. a restart), start from a clean page
+let opened = false;
+es.onopen = () => { if (opened) location.reload(); opened = true; };
 es.onmessage = (m) => {
   const e = JSON.parse(m.data);
   if (e.kind === "hcs") onHcs(e);

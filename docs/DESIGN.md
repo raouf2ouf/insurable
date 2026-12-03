@@ -1,91 +1,116 @@
-# Underwriter agent: design (for approval)
+# Underwriter agent: design
 
-Status: proposal, 2026-12-03, not approved. No product code exists yet.
+Status: 2026-12-03 night. Phase 2 build. Scope changed from two fixed lines to recipes (Raouf confirmed, 2026-12-03). This file describes what is built, what is measured, and what is still missing.
 
 ## The sentence
 
-**"Tell the agent what you are afraid of losing: it researches the risk, then either sells you cover with a clear trigger and a price, or refuses and tells you why."**
+**"Tell the agent what you are afraid of losing: it researches the risk, then writes cover with a trigger, a price and a limit, or refuses and says which check failed."**
 
-## What it is, plainly
+## What changed on 2026-12-03
 
-One AI underwriter with a reserve on Hedera. Any request in words goes through the same five checks: is there a measurable trigger, does the buyer control it, is there data to price it, is there capacity, is the price worth paying. It writes two lines today, both with a formula floor; everything else is refused with a reason and, where possible, a counter-offer it can write.
+The first design wrote two fixed lines (Morpho loan cover, USDC depeg). Raouf asked for an agent that "underwrites and covers lots of things, not only the two lines". The breadth now comes from **recipes**:
 
-- **Line 1, loan cover with a rescue right (Morpho Blue).** Before the loan is liquidated, the agent's rescue contract sells part of the collateral and repays debt (fee 0.5% of the repaid amount, instead of a 4.4% penalty). If the price gaps past the rescue, the agent pays the penalty.
-- **Line 2, stablecoin depeg cover on Hedera (USDC, HTS token 0.0.456858 on mainnet).** Pays `notional x (1 - 1h average price)` if the Pyth USDC/USD price averages under 0.97 for one hour. Pays in HBAR from a separate reserve, so the claim is never paid in the asset that just failed.
-- **Changed from the brief: USDC instead of HBARX.** HBARX trades thinly on SaucerSwap, so a market-price trigger can be pushed by one trader. Stader also wound down BNBx (deposits closed 2026-01-29) and MaticX (redeem by 2026-08-03). HBARX becomes a good *loaded or refused* request, not the headline line.
+- Every product is composed from the same primitives: trigger source, condition, payout, cap, term, exclusions.
+- The model fills a recipe from the buyer's words. Code validates it, runs the checks, backtests it on the feed's own history, prices the floor and sizes capacity.
+- On-chain there is **one reviewed policy template**. A factory clones it per policy with parameters. The model never writes code in a money path.
+- A recipe nobody has written before starts at **$2,500 capacity per policy**. Capacity doubles with each clean settlement logged on HCS, up to $100,000.
+- The loan with its rescue right stays the deep showcase.
 
-## One request, step by step
+## Primitives
 
-| Step | What happens | Where it lives |
-|---|---|---|
-| 1. Input | A buyer agent sends text plus its addresses to `POST /quote` (x402 endpoint, free to ask). | Off-chain service |
-| 2. Classify | The model maps the text to a line (loan, depeg) or to "no line". It checks four things: the trigger can be measured, the buyer does not control it, a data source exists, and the loss can be valued. Any check fails: refuse at once. | Model (Claude Opus 5.5) |
-| 3. Research | Bought over x402 on **Hedera testnet via Blocky402**: Supra HBAR/USD reading from `hbar.getqueryflow.xyz` (0.05 HBAR, third party; values the HBAR reserve) and a wallet-risk scan from `meteredsignal.vercel.app` (0.0025 HBAR, third party; the borrower's liquidation history). Free, no payment: Deribit DVOL (implied volatility), Binance candles since 2018 (history floor), Raouf's `liquid.ifys.fun/api/v1` (penalties per market), Pyth Hermes (USDC price history), Hedera mirror node (HTS token keys and supply), Base Sepolia RPC (the position). If a third-party seller is down, our own mock seller on testnet takes its place, marked as ours in the log. | Hedera testnet (payments), public APIs |
-| 4. Structure | Code builds the terms per line: trigger, start (10 blocks after binding), term (7 or 30 days), payout formula, limit, exclusions (line 1: any `borrow` or `withdrawCollateral` by the insured voids the policy; liquidator funded by the insured voids the claim). | Off-chain, deterministic |
-| 5. Price | **Floor (code):** line 1 = max(barrier-hit probability from DVOL, historical hit rate since 2018) x chance the gap beats the rescue x penalty; line 2 = historical depeg frequency for the asset class x expected loss given depeg. **Loading (model):** 1.2x to 3.0x, enforced by code, with one written reason per risk (governance, contract and custody, counterparty, oracle, liquidity, track record: the six Cork qualitative dimensions, reused as a method). Line 2 also reads the HTS keys: USDC on Hedera has admin, freeze and supply keys set (no wipe, KYC or pause key; mirror node, read 2026-12-03), which is counterparty risk the model must name. | Off-chain: engine (floor) + model (loading) |
-| 6. Decide | Code checks capacity: the book's claims in a 1-in-50 move must stay under the reserve, and one collateral asset may not exceed 40% of the book. Then the model accepts, refuses, or offers smaller cover or different terms. Quotes expire after 60 s. | Off-chain; code guardrails + model |
-| 7. Bind | The buyer pays the premium over x402 (Blocky402, testnet USDC 0.0.429274). The agent mints the policy as one HTS NFT whose metadata points to the terms message on HCS. Line 1: the borrower authorizes the rescue contract on Base Sepolia. | Hedera testnet + Base Sepolia |
-| 8. Log | Every request, research receipt (x402 transaction id), quote, refusal, binding, rescue and claim is one HCS message, with inputs and reasons. | Hedera testnet HCS topic |
-| 9. Execute | Deterministic keeper, no model. Line 1: watches the oracle; at 80% LTV it calls the rescue contract, which repays debt through a Uniswap v4 swap down to 70% LTV. If an outside liquidation lands first, it reads the `Liquidate` event and pays the penalty on Hedera. Line 2: watches Pyth; on trigger it pays HBAR from the depeg reserve. | Base Sepolia (rescue), Hedera testnet (payout) |
-| 10. Reserve | The model decides how the reserve is split: the loan book holds USDC, the depeg book holds HBAR sized to its 1-in-50 claims plus a 1-in-50 HBAR drop. It executes the split as a swap on **SaucerSwap V2 testnet** (router 0.0.1414040). This is the DeFi action on Hedera that the prize requires. | Hedera testnet |
-
-**Where the money and decisions live: Hedera. Where the loans live: Base Sepolia.** No lending market is live on Hedera (Bonzo paused since 2026-07-11), so loans cannot be there.
-
-**Line 1 chain setup.** Official Morpho Blue on Base Sepolia (`0xBBBB…FFCb`, code checked with `cast code`). A new market of our test tokens tBTC/tUSDC with LLTV 86% and our own oracle, into which we push the real BTC price path of 2026-12-03. The official Uniswap v4 PoolManager on Base Sepolia (`0x05E7…3408`), with a pool we seed. On top of that, one realism check on an anvil fork of Base mainnet: the real borrower who lost $33,234 at 12:15 UTC on 2026-12-03 (tx `0x43ee…ad53`), replayed with our rescue. Fork output appears in the terminal, not on an explorer.
-
-## The three demo requests
-
-1. **"I have 1 BTC on Morpho on Base, borrowed 36,000 USDC. Cover me for a week."** The screen shows two x402 purchases with HashScan links, then the quote card: floor, loading with reasons, capacity left, price. The buyer pays and the policy NFT and HCS message appear. Then the crash replay: the oracle follows the 2026-12-03 BTC path, the rescue transaction runs on Base Sepolia (Basescan link, Uniswap v4 swap), and the borrower keeps the loan. A second, already-bound loan B gets a forced 9% gap: our outside liquidator takes it (Raouf's `MorphoLiquidator`, playing the outsider), and the agent pays the penalty on Hedera.
-2. **"Cover my 5,000 USDC treasury on Hedera against a depeg for 30 days."** The agent reads the HTS keys from the mirror node and the USDC peg history, quotes with loading reasons, binds, then decides the reserve split and swaps on SaucerSwap (HashScan link). The payout path runs on a *replay* of the March 2023 USDC price path, labelled simulated, and pays HBAR.
-3. **"Cover my startup failing."** Refused in seconds, and the reason goes to HCS. There is no measurable trigger, the buyer controls the outcome, and no data source prices it. The counter-offer: "I can cover your treasury against a stablecoin depeg." This shows the refusal rule on the request a stranger would try first.
-
-On screen: one local web console showing the request, research receipts, the quote card and the decision. A side panel streams the HCS log from the mirror node. Explorer tabs: HashScan (testnet) and Basescan (Base Sepolia).
-
-## Real vs simulated
-
-| Real | Simulated |
+| Primitive | Options |
 |---|---|
-| Hedera testnet: x402 payments (Blocky402), HCS log, HTS policy NFTs, SaucerSwap testnet swap, claim payouts | Buyers: our own 3 buyer agents (allowed for Smartest DeFi, not for Most Profitable) |
-| Third-party x402 data sellers on testnet (if up) | Testnet money; tBTC/tUSDC test tokens; our Morpho market and oracle; our Uniswap v4 pool liquidity |
-| Official Morpho Blue and Uniswap v4 contracts on Base Sepolia | The price path: the real 2026-12-03 BTC path, pushed by us into our oracle |
-| Market data: DVOL, Binance history, liquid.ifys.fun penalties, Pyth prices, mirror node | The depeg payout: a replay of March 2023; the outside liquidator is ours |
-| Model decisions and their reasons | The anvil mainnet fork replay (real state, local chain, not on an explorer) |
+| Trigger source | `price`: Pyth feed (USDC, BTC, ETH, HBAR, SOL, EUR, GBP) · `loan-ltv`: a Morpho Blue position · `protocol-metric`: Morpho market utilization, DefiLlama pool APY or TVL · `evm-event`: a contract event · `public-feed`: an off-chain number |
+| Condition | above / below a threshold; spot, average over a window, or sustained for a window |
+| Payout | fixed, linear (notional × distance from a reference), reported loss; always capped |
+| Cap and term | cover in USD, term in days, scaled to a play-money HBAR reserve on screen |
+| Exclusions | written per recipe, e.g. "void if the borrower adds debt or withdraws collateral" |
 
-## Sponsors
+Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($100k); BTC/ETH crash, spot, fixed ($50k); Morpho loan gap paying the liquidation penalty ($50k). Everything else counts as composed and starts at $2,500.
 
-| Prize | Qualification (verbatim) | How it is met |
+## One request, step by step (as built)
+
+| Step | What happens | Who decides |
 |---|---|---|
-| **Hedera, Smartest DeFi Agent ($7k)** | "An AI agent that decides on and executes at least one DeFi action on Hedera testnet or mainnet, such as a trade, order, deposit, repayment or vote." Plus a public repo whose README covers setup, architecture and decisions, and a video of 5 minutes or less. | The model decides the reserve split and the agent swaps on SaucerSwap testnet. It also takes premium deposits and pays claims. Bonus points we earn: live data, code guardrails (loading bounds, capacity, quote expiry, payout caps), an HCS decision log, multi-agent (buyers, underwriter, keeper), and paying for its own data via x402. HCS-14 identity is optional. |
-| **Uniswap, Build with Uniswap ($3k)** | "A public GitHub repository with open-source code, a FEEDBACK.md file, and a completed submission to the Uniswap Developer Feedback Form … that includes the link to your FEEDBACK.md file." The README must point to the contracts and lines of code. | Every rescue is a Uniswap v4 swap through the official PoolManager on Base Sepolia. FEEDBACK.md is in the repo; Raouf submits the form. |
-| Not targeted | Most Profitable (own buyers don't count), ENS (cosmetic here, and it needs a live demo URL), Tachi (no fit), Built on Hedera (continuity only). | That uses 2 of the 3 partner slots. |
+| 1. Ask | A buyer agent posts its request in words to `POST /api/quote`. Asking is free. | |
+| 2. Intake | The model maps the words to a recipe, or to "no recipe fits", and states whether the buyer can influence the outcome. | Model (Claude Opus 5.5, structured output) |
+| 3. Checks | 1. Measurable trigger. 2. Buyer does not control it. 3. Loss can be valued. 4. Independent reading: the buyer and the agent are never the only judge of a payout. 5. Not already triggered at today's price. 6. Data to price it: at least 1–3 years of history. 7. Capacity. A failure refuses at once and names the failed check. | Code; checks 2 and 3 take the model's reason, code enforces the rule |
+| 4. Research | Free sources with a receipt per fetch: Binance candles (BTC hourly since 2018; the USDC/USDT 2023 depeg is in them), ECB FX (Frankfurter), Deribit DVOL, the Morpho API, DefiLlama yields, and the loan read on-chain. | Code |
+| 5. Backtest | Overlapping windows of the term length over the whole history: how many would have paid, and how much. Price-level triggers are tested relative to today's spot, so a past regime does not price today's risk. | Code |
+| 6. Price | Floor = max(historical expected loss, volatility-model barrier probability × severity, 0.25%). Loading 1.2–3.0× is chosen by the model with a written reason. Code clamps it, with a minimum of 1.5× for composed recipes. | Floor: code. Loading: model, bounded by code |
+| 7. Capacity | Cover is capped by free reserve, by 40% of the reserve per trigger family, and by the recipe's cap. The cover is cut to the cap and the quote says so. | Code |
+| 8. Refuse well | On a refusal the model writes a reply and one alternative, chosen only from the recipes that pass the checks today and from thresholds not already crossed. | Model, grounded by code |
+| 9. Pay | The buyer pays the premium over **x402** (HBAR, exact scheme). The server verifies the payment, binds the policy, and only then settles: a failed bind never charges the buyer. | Code |
+| 10. Bind | An HTS NFT is minted per policy and sent to the buyer. `CoverFactory.write` clones the template, holding the full cap, and the recipe cap is checked on-chain. For the loan, the borrower authorizes `RescueRight` in Morpho. | Code |
+| 11. Log | Every quote, refusal, bind, premium, rescue and settlement is an HCS message on one topic. | Code |
+| 12. Settle | Price policies: anyone submits signed Pyth updates; the contract checks the feed, the window, the minimum number of samples and the average, then pays the buyer and returns the rest to the agent. Other kinds: a named attester reports the reading. Loan: the keeper (no model) calls `RescueRight` at 80% LTV. | Contracts and keeper, no model |
+
+## On-chain pieces
+
+- **`CoverPolicy`** is the reviewed template. It is cloned with EIP-1167. Each policy holds its whole cap in HBAR, so a claim never waits on the reserve. It pays once, then closes.
+- **`CoverFactory`** holds the template. It sets each recipe's cap (`setRecipeCap`, emitting a reason), writes policies, and rejects any policy over its recipe's cap (`OverCapacity`).
+- **`RescueRight`** is the narrow rescue contract a borrower authorizes in Morpho Blue. It acts only at ≥80% LTV and must end at ≤76% (aiming for 70%). The fee is ≤0.5% of the debt repaid. Each sale must land within 3% of the oracle price, and sales are split across Uniswap v3 pools. Leftover collateral goes back to the borrower.
+- Tests: `RescueRight` 10, `CoverPolicy`/`CoverFactory` 13, plus the mainnet-fork replay test. All pass.
+
+## The demo
+
+1. **Showcase: the real loan of 2026-12-03.** The borrower `0x72E5…6139` (cbBTC/USDC, LLTV 86%) crossed 80% LTV at 09:39:50 UTC. Morpho liquidated it at 12:55:28 UTC for a $33,234 penalty.
+   - On screen, the borrower's agent asks for cover. The agent reads the loan on-chain at block 65,502,077 and prices the gap (BTC falling 7% inside one hour). It quotes **$33,266 of cover for about $2,000 (6%)**. The buyer pays over x402 and the policy NFT, the template policy and the HCS entries appear.
+   - Then the 213 real Chainlink rounds replay on a Base mainnet fork. At 09:39:48 the keeper sells 7.20 cbBTC over two Uniswap v3 pools and takes LTV from 81.16% to 70.00%.
+   - **The borrower's measured all-in cost is $12,138** (the agent's 1,882 USDC fee plus pool fees and price impact), against the $33,234 penalty. At 12:55 the loan sits at 74.29%, and an outside liquidator gets "position is healthy".
+2. **The board: 9 requests at once.**
+   - Written:
+     - DAO USDC depeg: $100k, cut to the recipe cap.
+     - EUR/USD payroll, composed, $2,500.
+     - Morpho utilization stuck at 100% for 6h, composed, $2,500.
+     - Lido stETH APY under 2%, composed, $2,500.
+     - ETH under $1,300 in 14 days: quoted at 27.7%, and the buyer walks away.
+   - Refused, with the check named:
+     - startup failing;
+     - hot wallet hack;
+     - a token launched last month (no history);
+     - rainfall from the co-op's own gauge (the buyer would be the only judge).
+3. **Depeg claim.** The USDC hourly closes of 2023-03-11 (the SVB weekend) are replayed into the price feed, inside the term. The policy verifies 5 readings, averages them at 0.9254 (below 0.97), pays the buyer, and logs "settled". This is a clean settlement, so the depeg recipe's track record grows by 1.
+
+## Real vs simulated (now)
+
+| Real | Simulated or local |
+|---|---|
+| Model decisions and their written reasons | Hedera: a **local node** (hiero local-node) until a testnet operator account exists. The code switches with `NETWORK=testnet`. |
+| All market data and histories, with receipts | Base: an **anvil fork of Base mainnet** at block 65,502,075, where the real loan, real Morpho, real Uniswap pools and real Chainlink rounds are replayed |
+| x402 payments with the official `@x402/hedera` client and facilitator (in-process on local; Blocky402 on testnet) | Buyers are our own agents |
+| HCS log, HTS policy NFTs, template policies, payouts (on the local node) | Pyth readings: Hermes now needs an API key, so a MockPyth with Pyth's interface signs the readings locally. The depeg claim replays 2023 prices. |
+| The rescue: real contracts and liquidity on the fork | Money is scaled: $1 of cover reserves $0.0001 of HBAR (labelled on screen) |
+
+## Not built yet
+
+- **Event and off-chain feed triggers have no history fetcher.** `evm-event` (pause, stale oracle, governance change) and `public-feed` recipes are parsed and checked. They are refused at "data to price it". Liquidation is covered through `loan-ltv`.
+- **The Hedera DeFi action.** The plan was the model deciding the reserve split and swapping on SaucerSwap testnet. That needs testnet. Today the agent's on-Hedera actions are premiums, policy deposits and payouts.
+- **Buying research over x402 from third-party sellers** is not built. Every source used is free.
+- **Base Sepolia deployment** of `RescueRight` with a test market is not built. The fork shows the real loan instead.
+- **Uniswap v4.** The rescue routes through the two Uniswap v3 cbBTC/USDC pools on Base (fees 0.05% and 0.3%). v4 pools were not evaluated. The vendored `LiquidatorBase` supports v4 hops, but they are not exercised.
 
 ## What I need from Raouf
 
-| Need | My recommendation |
+| Need | Recommendation |
 |---|---|
-| A Hedera testnet operator account (ECDSA) from portal.hedera.com, key in `underwriter/.env` (never committed) | Yes. I create the agent, reserve and 3 buyer accounts from it by script. Testnet HBAR from the faucet. |
-| Testnet USDC on Hedera (Circle faucet, faucet.circle.com) to the operator account | Yes, 100 USDC. It needs a browser and a login, so you do it. |
-| A Base Sepolia deployer key funded with about 0.2 ETH from a faucet | I generate the key and give you the address; you fund it (faucets need a login). |
-| An Anthropic API key with a spend cap, for the agent's model calls (paid API) | Yes, cap $20. There are a few calls per quote; Opus 5.5 only for the decision. |
-| A Base mainnet RPC URL for the anvil fork replay | Your existing RPC key in my `.env`. Read-only; no mainnet transactions. |
-| Paid x402 data on Base mainnet (duoleads ETH implied vol $0.003, CoinGecko $0.005) | **No.** Testnet sellers plus free sources are enough. Ask again only if a judge-facing gap appears. |
-| Ask in the Hedera Discord whether insuring a loan on another chain counts for Smartest DeFi | Yes, early. The reserve swap meets the rule either way. |
-| A public GitHub repo before Sun 2026-12-06 18:00 CET (both prizes require it) | Plan the moment; I push nothing until you say. |
-| The 2-4 minute video in your own voice; the Uniswap feedback form | You. I write the script and the shot list. |
+| Hedera testnet operator (ECDSA) in `underwriter/.env` | Yes. `src/hedera/setup.ts` then creates the agent, keeper, buyers, topic, NFT and contracts on testnet. |
+| Pyth: a Hermes/Benchmarks API key (free trial in Pyth Terminal) | Yes, if testnet claims should verify real Pyth signatures. Without it, local MockPyth stays. |
+| Base Sepolia funds | Only if the rescue should also run on a public explorer. The fork already shows the real case. |
+| Public repo timing | Before 2026-12-06 18:00 CET. Nothing is pushed until you say. |
+| Anthropic API key with a cap | Optional. The `claude` CLI backend works today. |
 
 ## Ranked risks
 
-1. **"Covers anything" over-promises.** It writes two lines. A judge who asks for flight-delay cover gets a refusal or a counter-offer, which is correct but may read as narrow. Mitigation: make the refusal smart (it names which of the four checks failed) and say "two lines today" in the video. Stretch: a third line, a generic threshold on any public numeric feed (rain, port delay, AQI), priced only from the feed's own history.
-2. **Hedera carries the money, not the risk.** The loans sit on Base. A judge may read the SaucerSwap reserve swap as a token gesture. Mitigation: the depeg line is fully Hedera-native, and the swap follows from underwriting (the reserve must not hold the asset it insures).
-3. **Testnet markets are ours.** The Morpho market, oracle and Uniswap pool are real contracts, but we create the markets and the liquidity. Mitigation: the mainnet-fork replay of the real $33,234 liquidation, shown in the video.
-4. **SaucerSwap testnet may lack a USDC/HBAR pool or depth.** Then we seed our own pool, which is weaker. To check first in the build.
-5. **Third-party x402 sellers are hackathon endpoints and may vanish.** Fallback: own mock sellers, labelled. That loses the "pays a third party" point.
-6. **Prior art for insurance on Hedera x402 is no longer absent.** Creance (`api.creance.co`: binding quotes with capacity for job-loss cover, testnet x402) and Skjol (vessel-delay cover, fixed rules) are live. Plus 5 liquidation-cover repos. Our difference: one agent that underwrites across lines, refuses with reasons, and rescues before it pays.
-7. **The model's loading looks arbitrary.** Mitigation: the floor and loading are shown separately on every quote, each loading reason names a source, and code bounds the loading.
-8. **The rescue contract holds a strong permission** (Morpho authorization is all-or-nothing). It is a narrow contract, testnet only, unaudited, and the README says so.
-9. **No live depeg on testnet.** The payout is a labelled replay; the trigger watcher runs live on real Pyth prices.
-10. **Reused code under ETHGlobal rules.** Raouf accepted pre-event reuse. The README splits reused from new code (LiquidatorBase/MorphoLiquidator from lw-platform, the Cork method), with small commits.
+1. **Hedera prize fit.** Without the SaucerSwap swap, the "DeFi action on Hedera" rests on premium deposits and payouts by contract. That is weaker than a model-decided trade. It needs a testnet account to fix.
+2. **Everything runs locally today.** There are no HashScan or Basescan links until testnet. Judges see local explorer links.
+3. **Composed products are priced on short histories** (Morpho utilization: the last 2 years; stETH APY: DefiLlama daily since the pool was listed). The 1.5× minimum loading and the $2,500 cap are the answer, and the quote says so.
+4. **Model variance.** The loading varies by ±0.2× between runs on the same request. The floor does not.
+5. **The rescue holds a strong permission** (Morpho authorization is all-or-nothing). The contract is narrow, tested and unaudited, and the README says so.
+6. **Prior art:** Creance and Skjol sell cover on Hedera with x402, and five liquidation-cover repos exist. Our difference is one agent across risk classes that refuses with reasons and rescues before it pays.
 
 ## Reused, credited
 
-Raouf's `lw-platform`: `LiquidatorBase` (Uniswap v3/v4 hops, settlement), `MorphoLiquidator` (as the demo's outside liquidator), fork tests, and the public liquid.ifys.fun API. All copied into `underwriter/contracts/vendor/` with their origin. Cork skills: the method only (six qualitative dimensions; erc20-check's token checks, adapted to HTS keys). Nothing calls or writes to Cork systems. Research: `research/liquidation-cover/findings.md` (pricing calibration, refusal rules, abuse rules).
+- From Raouf's `lw-platform`: `LiquidatorBase` and `MorphoLiquidator` (Uniswap v3/v4 hops, settlement), vendored with their origin in `contracts/src/vendor/`.
+- A minimal Pyth interface (Apache-2.0).
+- The Cork qualitative-risk method, as a method only. Nothing calls or writes to Cork systems.

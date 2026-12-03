@@ -10,9 +10,12 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "build:contracts": "cd contracts && forge build",
+    "test": "cd contracts && forge test",
+    "setup": "tsx src/hedera/setup.ts",
     "server": "tsx src/server/main.ts",
-    "demo": "tsx src/demo/run.ts"
+    "ask": "tsx src/demo/ask.ts",
+    "replay": "tsx src/demo/loan-replay.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -1,13 +1,63 @@
 # AI usage
 
-ETHGlobal asks every submission to say where and how AI was used. This file is updated with every file added.
+ETHGlobal asks every submission to say where and how AI was used. This file lists every file in the repo.
 
-Tool: Claude Code (Claude Opus 5.5), driven by Raouf with a written brief. Raouf decides direction, prizes, spending and what is published; the agent drafts and builds.
+**Tool:** Claude Code (Claude Opus 5.5), driven by Raouf through a written brief.
+- Raouf decides the direction, scope (including the switch to recipes on 2026-12-03), prizes, spending, and what is published.
+- The agent drafted and built the code, ran the checks, and wrote the docs.
+- "Written by Claude Code" below means the file was written by the agent and reviewed through tests and runs. Raouf has not reviewed it line by line unless noted.
+
+**At runtime:** the underwriter calls Claude Opus 5.5 twice per request:
+1. Intake: words to recipe.
+2. Loading, or a counter-offer on a refusal.
+
+The model never writes or chooses code in a money path. Floors, checks, capacity, binding, rescue and payouts are deterministic code and contracts.
+
+## Contracts
 
 | File | How it was made | Human input |
 |---|---|---|
-| `docs/DESIGN.md` | Drafted by Claude Code from Raouf's research notes (`research/liquidation-cover/findings.md`, event facts, competitor scan) and checks it ran itself (mirror node, `cast code`, Uniswap and SaucerSwap docs) | Direction and constraints from Raouf (brief of 2026-12-03); awaiting his approval |
-| `docs/design-page/index.html` | HTML version of `DESIGN.md`, written by Claude Code, published as a private claude.ai page | Same as above |
-| `.gitignore` | Written by Claude Code | None |
+| `contracts/src/vendor/LiquidatorBase.sol`, `MorphoLiquidator.sol` | **Written by Raouf** before the event (lw-platform), copied in. The only change: `_sweep` made `virtual` (by Claude Code, its own commit). | Original author |
+| `contracts/src/vendor/README.md` | Written by Claude Code (origin and credit) | |
+| `contracts/src/RescueRight.sol` | Written by Claude Code on top of `LiquidatorBase` | Rescue limits from Raouf's research notes |
+| `contracts/src/CoverPolicy.sol`, `CoverFactory.sol` | Written by Claude Code | Raouf set the rule "one reviewed template, never model-written code in money paths" |
+| `contracts/src/interfaces/IPythMin.sol` | Written by Claude Code from Pyth's public interface (Apache-2.0) | |
+| `contracts/src/demo/MockPyth.sol`, `ReplayFeed.sol`, `PushOracle.sol`, `TestToken.sol` | Written by Claude Code (demo and test helpers) | |
+| `contracts/script/DemoSetup.sol` | Written by Claude Code (Base Sepolia setup, not yet used) | |
+| `contracts/test/*.t.sol`, `contracts/test/utils/*` | Written by Claude Code | |
+| `contracts/foundry.toml` | Written by Claude Code | |
 
-Planning artifacts: the design (`docs/DESIGN.md`) is the spec this build follows; it is committed here as ETHGlobal requires for spec-driven work.
+## Agent (TypeScript)
+
+| File | How it was made |
+|---|---|
+| `src/config.ts`, `src/bus.ts` | Written by Claude Code |
+| `src/model/*` | Written by Claude Code (claude CLI and API backends, structured output) |
+| `src/data/series.ts`, `src/data/sources.ts` | Written by Claude Code |
+| `src/engine/recipe.ts`, `checks.ts`, `backtest.ts`, `pricing.ts`, `capacity.ts` | Written by Claude Code. The checks and pricing rules follow Raouf's research notes and the scope change he confirmed. |
+| `src/underwriter/prompts.ts` | Written by Claude Code (the model's instructions) |
+| `src/underwriter/pipeline.ts`, `loan.ts`, `bind.ts`, `book.ts` | Written by Claude Code |
+| `src/hedera/*` | Written by Claude Code |
+| `src/evm/chains.ts` | Written by Claude Code |
+| `src/x402/index.ts` | Written by Claude Code on the official `@x402/core` and `@x402/hedera` packages |
+| `src/keeper/fetch-rounds.ts`, `fork.ts`, `keeper.ts` | Written by Claude Code |
+| `src/server/main.ts`, `src/console/index.html` | Written by Claude Code |
+| `src/demo/buyers.ts`, `agents.ts`, `ask.ts`, `loan-replay.ts` | Written by Claude Code. The board requests (including "cover my startup failing") follow Raouf's brief. |
+
+## Data and config
+
+| File | How it was made |
+|---|---|
+| `data/replay/btc-usd-base-2026-12-03.json` | Fetched by a script (`src/keeper/fetch-rounds.ts`) from the Chainlink BTC/USD feed on Base. Real data, not generated. |
+| `deployments/hedera-local.json` | Written by `src/hedera/setup.ts` against the local node |
+| `package.json`, `package-lock.json`, `tsconfig.json`, `.gitignore`, `.gitmodules` | Written by Claude Code and npm |
+
+## Docs
+
+| File | How it was made | Human input |
+|---|---|---|
+| `docs/DESIGN.md` | Drafted by Claude Code from Raouf's research notes and the checks it ran; rewritten on 2026-12-03 for the recipe scope | Direction and the scope change from Raouf |
+| `docs/design-page/index.html` | HTML version of `DESIGN.md` by Claude Code, published as a private claude.ai page | Same |
+| `README.md`, `DEMO.md`, `FEEDBACK.md`, `AI_USAGE.md` | Written by Claude Code. `FEEDBACK.md` is limited to friction actually hit while building. | Raouf records the video and submits the Uniswap form |
+
+Planning artifacts: `docs/DESIGN.md` is the spec this build follows. It is committed, as ETHGlobal asks for spec-driven work.
