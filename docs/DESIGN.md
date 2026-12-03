@@ -80,7 +80,7 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 | Model decisions and their written reasons | Hedera: a **local node** (hiero local-node) until a testnet operator account exists. The code switches with `NETWORK=testnet`. |
 | All market data and histories, with receipts | Base: an **anvil fork of Base mainnet** at block 65,502,075, where the real loan, real Morpho, real Uniswap pools and real Chainlink rounds are replayed |
 | x402 payments with the official `@x402/hedera` client and facilitator (in-process on local; Blocky402 on testnet) | Buyers are our own agents |
-| HCS log, HTS policy NFTs, template policies, payouts (on the local node) | Pyth readings: Hermes now needs an API key, so a MockPyth with Pyth's interface signs the readings locally. The depeg claim replays 2023 prices. |
+| HCS log, HTS policy NFTs, template policies, payouts, the ERC-8004 identity and buyer feedback (on the local node) | Pyth readings: Hermes now needs an API key, so a MockPyth with Pyth's interface signs the readings locally. The depeg claim replays 2023 prices. |
 | The rescue: real contracts and liquidity on the fork | Money is scaled: $1 of cover reserves $0.0001 of HBAR (labelled on screen) |
 
 ## Not built yet
@@ -90,6 +90,7 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 - **Buying research over x402 from third-party sellers** is not built. Every source used is free.
 - **Base Sepolia deployment** of `RescueRight` with a test market is not built. The fork shows the real loan instead.
 - **Uniswap v4.** The rescue routes through the two Uniswap v3 cbBTC/USDC pools on Base (fees 0.05% and 0.3%). v4 pools were not evaluated. The vendored `LiquidatorBase` supports v4 hops, but they are not exercised.
+- **ERC-8004 beyond identity and reputation.** The Validation Registry, `readAllFeedback` and an HCS-14 universal agent id are not built. The registries follow the draft spec text; they are not the authors' reference contracts.
 
 ## What I need from Raouf
 

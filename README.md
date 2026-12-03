@@ -27,6 +27,11 @@ Built for ETHGlobal Agentic Markets (2026-12). Hedera carries the money and the 
    - Price policies verify signed Pyth readings and pay automatically.
    - For loans, a keeper calls `RescueRight` at 80% LTV. It sells part of the collateral on Uniswap, repays debt, and must end at or below 76% LTV.
 
+10. The underwriter has an **ERC-8004** identity on Hedera's EVM. Buyers' agents rate it in the Reputation Registry, from their own accounts, only on outcomes anyone can check. Each feedback file cites the x402 premium payment, the HCS entry and the transaction.
+    - After a rescue, the borrower posts the measured net saving: penalty avoided, minus rescue cost, minus premium.
+    - After a claim, the buyer posts "claim-paid".
+    - The registry rejects the agent rating itself.
+
 The model never writes code in a money path. Every product, however new, is an instance of the same reviewed contracts.
 
 ## Where decisions are made
@@ -49,7 +54,9 @@ The model never writes code in a money path. Every product, however new, is an i
 | `contracts/src/CoverFactory.sol` | Clones the template per policy and enforces each recipe's capacity on-chain. |
 | `contracts/src/RescueRight.sol` | The narrow rescue contract a Morpho borrower authorizes. **Uniswap:** `deleverage` and `Sale[]` split the sale across pools and bound the price. |
 | `contracts/src/vendor/` | `LiquidatorBase`, `MorphoLiquidator` from lw-platform (Uniswap v3/v4 hops), credited |
-| `contracts/test/` | `RescueRight.t.sol` (10), `CoverPolicy.t.sol` (13), `ForkReplay.t.sol` (the real loan on a Base fork) |
+| `contracts/src/erc8004/` | ERC-8004 Identity and Reputation registries, written from the draft spec |
+| `contracts/test/` | `RescueRight.t.sol` (10), `CoverPolicy.t.sol` (13), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork) |
+| `src/identity/erc8004.ts` | Registration file, registry deploy, buyer feedback, reputation reads |
 | `src/underwriter/pipeline.ts` | One request from words to decision |
 | `src/engine/` | Recipe schema and reviewed recipes, checks, backtest, pricing, capacity |
 | `src/data/sources.ts` | Binance, ECB (Frankfurter), Deribit DVOL, Morpho API, DefiLlama |
@@ -123,6 +130,31 @@ The console has four buttons: the loan request, the crash replay, the board of t
 | x402 with the official client and facilitator; HCS, HTS, contracts, payouts | Base runs on an anvil fork of mainnet. The loan, Morpho, the Uniswap pools and the Chainlink rounds are all real. |
 | The rescue on real Uniswap liquidity (on the fork) | Pyth readings come from MockPyth, because Hermes needs an API key. The depeg claim replays 2023-03-11 prices. |
 | | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR). |
+
+## Agent identity and reputation (ERC-8004)
+
+Setup deploys the two registries on Hedera's EVM and registers the underwriter as agent #1:
+- The owner is the agent's own account.
+- The registration file is stored on-chain as a `data:` URI.
+- The registration file lists the console, the quote endpoint (`/api/quote`) and the HCS decision log, and declares `x402Support` and `supportedTrust: ["reputation"]`.
+- The server returns the same file at `/.well-known/agent-registration.json`.
+
+Feedback is given only on outcomes the chain can confirm:
+
+| When | Who | tag1 / tag2 | value | The feedback file cites |
+|---|---|---|---|---|
+| The loan has passed 12:55:28, its real liquidation time, still healthy | the borrower's agent | `net-saving-usd` / `morpho-loan-rescue` | $33,234 penalty − measured rescue cost − premium (**$19,094** in the last run) | x402 premium tx, rescue tx (fork), HCS `rescued` entry |
+| The depeg policy has paid | the DAO's agent | `claim-paid` / `USDC/USD` | 100 | x402 premium tx, payout tx, HCS `settled` entry |
+
+The console header reads both values back from the registry with `getSummary`.
+
+Built from the ERC-8004 draft text, not the authors' reference contracts. The spec leaves some choices open, and these are this project's:
+- agent ids start at 1;
+- the EIP-712 type for `agentWallet` is this project's own;
+- the identity registry is set in the constructor, not through `initialize`;
+- `getSummary` returns the mean at 18 decimals.
+
+Not built: `readAllFeedback`, the Validation Registry, and an HCS-14 universal agent id.
 
 ## The reserve swap on SaucerSwap (Hedera DeFi action)
 

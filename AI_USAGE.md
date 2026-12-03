@@ -22,6 +22,7 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 | `contracts/src/RescueRight.sol` | Written by Claude Code on top of `LiquidatorBase` | Rescue limits from Raouf's research notes |
 | `contracts/src/CoverPolicy.sol`, `CoverFactory.sol` | Written by Claude Code | Raouf set the rule "one reviewed template, never model-written code in money paths" |
 | `contracts/src/interfaces/IPythMin.sol` | Written by Claude Code from Pyth's public interface (Apache-2.0) | |
+| `contracts/src/erc8004/IdentityRegistry.sol`, `ReputationRegistry.sol` | Written by Claude Code from the ERC-8004 draft text (eips.ethereum.org, read 2026-12-03). This is not the authors' reference code. It builds on OpenZeppelin 5.0.2 (ERC-721, EIP-712), vendored under `lib/v4-core`. | Raouf's manager picked the extra; Claude Code chose ERC-8004 among the options |
 | `contracts/src/demo/MockPyth.sol`, `ReplayFeed.sol`, `PushOracle.sol`, `TestToken.sol` | Written by Claude Code (demo and test helpers) | |
 | `contracts/script/DemoSetup.sol` | Written by Claude Code (Base Sepolia setup, not yet used) | |
 | `contracts/test/*.t.sol`, `contracts/test/utils/*` | Written by Claude Code | |
@@ -42,6 +43,8 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 | `src/x402/index.ts` | Written by Claude Code on the official `@x402/core` and `@x402/hedera` packages |
 | `src/keeper/fetch-rounds.ts`, `fork.ts`, `keeper.ts` | Written by Claude Code |
 | `src/server/main.ts`, `src/console/index.html` | Written by Claude Code |
+| `src/identity/erc8004.ts` | Written by Claude Code: registration file, setup deploy, buyer feedback, reputation reads | |
+| `src/demo/up.ts` | Written by Claude Code: the one-command local demo | |
 | `src/demo/buyers.ts`, `agents.ts`, `ask.ts`, `loan-replay.ts` | Written by Claude Code. The board requests (including "cover my startup failing") follow Raouf's brief. |
 
 ## Data and config
