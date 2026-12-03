@@ -235,7 +235,12 @@ export function clampCounter(c: CounterOffer, maxCoverUsd: Record<string, number
     });
   };
   const clamped = asked && asked > amount ? { clampedFromUsd: asked } : {};
-  if (full) return { ...c, reply: `${scrub(c.reply)} The book has no room for that cover today.`, alternative: null, alternativeCoverUsd: null, ...clamped };
+  if (full) {
+    // keep the model's first sentence (the failed check, per the prompt); code writes the rest, so no offer of nothing survives
+    const why = c.reply.split(/(?<=[.!?])\s+/).find((s) => !s.includes("{cover}") && scrub(s) === s && !/\$\s?[\d.,]+\s?(k|K|m|M|million|thousand)\b/.test(s)) ?? "That request failed the checks.";
+    const what = c.alternativeFamily ? `${c.alternativeFamily} cover` : "a different cover";
+    return { ...c, reply: `${why} The nearest thing I could write is ${what}, but that book is full today, so I can't offer it now.`, alternative: null, alternativeCoverUsd: null, ...clamped };
+  }
   let alternative = c.alternative ? scrub(c.alternative) : null;
   if (alternative && !alternative.includes(usd(amount))) alternative = `${alternative} (up to ${usd(amount)})`;
   return { ...c, reply: scrub(c.reply), alternative, alternativeCoverUsd: alternative ? amount : null, ...clamped };
