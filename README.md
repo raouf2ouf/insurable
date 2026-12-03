@@ -79,7 +79,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | `contracts/src/RescueRight.sol` | The narrow rescue contract a Morpho borrower authorizes. **Uniswap:** `deleverage` and `Sale[]` split the sale across pools and bound the price. |
 | `contracts/src/vendor/` | `LiquidatorBase`, `MorphoLiquidator` from lw-platform (Uniswap v3/v4 hops), credited |
 | `contracts/src/erc8004/` | ERC-8004 Identity and Reputation registries, written from the draft spec |
-| `contracts/test/` | 49 tests. Unit tests: `RescueRight.t.sol` (12, two of them fuzz), `CoverPolicy.t.sol` (17), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork). Fuzz and invariant tests on the money paths: `CoverInvariants.t.sol` (pays at most once, never above cover, reserve conserved, never above recipe or family caps) and `ERC8004Invariants.t.sol` (no self-feedback under any approvals or transfers). |
+| `contracts/test/` | 49 tests. Unit tests: `RescueRight.t.sol` (13, two of them fuzz), `CoverPolicy.t.sol` (17), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork). Fuzz and invariant tests on the money paths: `CoverInvariants.t.sol` (pays at most once, never above cover, reserve conserved, never above recipe or family caps) and `ERC8004Invariants.t.sol` (no self-feedback under any approvals or transfers). |
 | `src/identity/erc8004.ts` | Registration file, registry deploy, buyer feedback, reputation reads |
 | `src/underwriter/pipeline.ts` | One request from words to decision |
 | `src/engine/` | Recipe schema and reviewed recipes, checks, backtest, pricing, capacity |
