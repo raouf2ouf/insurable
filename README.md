@@ -1,10 +1,34 @@
 # Underwriter
 
-**Tell the agent what you are afraid of losing. It researches the risk, then writes cover with a trigger, a price and a limit, or refuses and says which check failed.**
+**An AI underwriter: tell it what you are afraid of losing, and it either writes cover with a trigger, a price and a limit, or refuses and names the check that failed.**
 
-Built for ETHGlobal Agentic Markets (2026-12). Hedera carries the money and the decisions: x402 premiums, HTS policy NFTs, template policies, and an HCS decision log. The showcase is a real Morpho Blue loan on Base that was liquidated on 2026-12-03 for a $33,234 penalty. Replayed on a mainnet fork with this agent's rescue right, the borrower keeps the loan for a measured all-in cost of $12,138.
+### The measured result
 
-> Status: runs end to end on a local Hedera node and a Base mainnet fork. Testnet deployment waits on accounts (see "Not built yet"). Unaudited. Do not use with real money.
+A real Morpho Blue loan on Base (17.3 cbBTC against 758k USDC) was **liquidated on 2026-12-03 at 12:55:28 UTC for a $33,234 penalty.** We replayed that day's 213 real Chainlink rounds on a fork of Base mainnet, this time with the agent's cover:
+
+- At 09:39:48, LTV 81.16%, the keeper sells 7.20 cbBTC over the two real Uniswap v3 pools and brings the loan back to 70.00%.
+- **The borrower's all-in cost is $12,138, against the $33,234 penalty.** It is measured as equity before and after at the same oracle price, so the agent's fee, pool fees and price impact are all included.
+- At 12:55, when the real loan was liquidated, an outside liquidator tries and Morpho answers "position is healthy".
+
+### Real and simulated
+
+| Real | Simulated |
+|---|---|
+| The loan, Morpho, the Uniswap pools, the Chainlink rounds (on the fork) | Base is an anvil **fork** of mainnet; nothing is sent to mainnet |
+| Every model decision and its reason; all market data and history, with receipts | Hedera is a **local node**; testnet is one `NETWORK=testnet` away and waits on an account |
+| x402 payments (official client and facilitator), HTS policy NFTs, policy contracts, payouts, the HCS log, ERC-8004 identity and feedback | Pyth readings come from a MockPyth with Pyth's interface. The depeg claim replays the 2023 SVB-weekend prices. |
+| | The buyers are our own agents; money is scaled ($1 of cover reserves $0.0001 of HBAR) |
+
+### Run it: one command
+
+```sh
+npm install && echo 'BASE_RPC_URL=<archive RPC for Base>' >> .env
+npm run demo          # Hedera local node + setup + contracts + server; open http://localhost:4402
+```
+
+Needs Docker, Node 22, Foundry, and the `claude` CLI logged in. Then click the four buttons in order. [DEMO.md](DEMO.md) is the script; Ctrl-C stops everything.
+
+> Unaudited. Do not use with real money. Built for ETHGlobal Agentic Markets (2026-12). Hedera carries the money and the decisions; Uniswap v3 does the rescue ([where](#uniswap-where-it-is-used)).
 
 ## What it does
 
@@ -55,7 +79,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | `contracts/src/RescueRight.sol` | The narrow rescue contract a Morpho borrower authorizes. **Uniswap:** `deleverage` and `Sale[]` split the sale across pools and bound the price. |
 | `contracts/src/vendor/` | `LiquidatorBase`, `MorphoLiquidator` from lw-platform (Uniswap v3/v4 hops), credited |
 | `contracts/src/erc8004/` | ERC-8004 Identity and Reputation registries, written from the draft spec |
-| `contracts/test/` | `RescueRight.t.sol` (10), `CoverPolicy.t.sol` (13), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork) |
+| `contracts/test/` | 49 tests. Unit tests: `RescueRight.t.sol` (12, two of them fuzz), `CoverPolicy.t.sol` (17), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork). Fuzz and invariant tests on the money paths: `CoverInvariants.t.sol` (pays at most once, never above cover, reserve conserved, never above recipe or family caps) and `ERC8004Invariants.t.sol` (no self-feedback under any approvals or transfers). |
 | `src/identity/erc8004.ts` | Registration file, registry deploy, buyer feedback, reputation reads |
 | `src/underwriter/pipeline.ts` | One request from words to decision |
 | `src/engine/` | Recipe schema and reviewed recipes, checks, backtest, pricing, capacity |
