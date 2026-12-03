@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underwriter Agent Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design memo asking for one approval, decision first, weak points named
+   IDEA an atlas plate of one request: three lanes of where things live, one route through ten stations
+   PICTURE the route of a request across off-chain, Hedera testnet and Base Sepolia, model steps marked pink
+   COLOUR deep sea #0a2540 ground in both themes, sky #8fd3ff, white, signal pink #ff5c8a
+   TYPE Hanken Grotesk 300 very large for titles + Hanken Grotesk for text
+   LAYOUT title and ask across the top, the route plate full width beneath; phone: route turns vertical */
+:root{color-scheme:dark;--bg:#0a2540;--ink:#ffffff;--mute:#b7c9dc;--sky:#8fd3ff;--pink:#ff5c8a;--rule:#24476b;--pan:#0f2f52;--deep:#071b30}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.58 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky);text-underline-offset:2px}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.in{max-width:1200px;margin:0 auto}
+h1,h2{font-weight:300;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0 0 14px}
+h1{font-size:clamp(34px,5.4vw,54px);max-width:22ch}
+h2{font-size:clamp(28px,3.4vw,40px);max-width:28ch}
+h3{font-size:19px;font-weight:700;margin:20px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:19px;color:var(--mute);max-width:66ch}
+.pitch{font-size:clamp(20px,2.4vw,26px);font-weight:600;max-width:46ch;margin:18px 0;color:var(--ink)}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin-top:18px}
+.ask div{background:var(--pan);border:1px solid var(--rule);border-radius:4px;padding:14px 16px}
+.ask b{display:block;color:var(--sky);font-size:14px;font-weight:600;margin-bottom:4px}
+.mute{color:var(--mute)}.small{font-size:14px}
+nav.scroll{display:flex;gap:4px 18px;overflow-x:auto;white-space:nowrap;padding:10px max(5vw,16px);border-block:1px solid var(--rule);background:var(--deep);font-size:14.5px}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:6px 0}
+nav.scroll a:hover{color:var(--sky)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.plate{background:var(--deep)}
+.fig{position:relative;min-height:440px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--deep);stroke-width:4px;font:14px "Hanken Grotesk",sans-serif;fill:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);margin-top:10px}
+.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:var(--sky)}
+.key span.m::before{background:var(--pink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.line{border-top:2px solid var(--sky);padding-top:12px}
+.line.p{border-color:var(--pink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 14px}
+th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute);border-bottom:1.5px solid var(--sky)}
+td:first-child{font-weight:600;white-space:nowrap}
+td.w{white-space:normal}
+.lane{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;border:1px solid var(--rule);color:var(--mute);white-space:nowrap}
+.lane.h{border-color:var(--sky);color:var(--sky)}.lane.b{border-color:#c6a8ff;color:#c6a8ff}.lane.m{border-color:var(--pink);color:var(--pink)}
+.alt{background:var(--pan)}
+.req{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:900px){.req{grid-template-columns:minmax(0,1fr)}}
+.req article{background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:16px 18px}
+.req q{display:block;font-size:19px;font-weight:600;quotes:"\201C" "\201D";margin-bottom:10px}
+.req .v{font-weight:700;font-size:14px}.req .v.y{color:var(--sky)}.req .v.n{color:var(--pink)}
+ol.risks{padding-left:1.3em;max-width:86ch}ol.risks li{margin-bottom:12px}
+code{font-size:14px;overflow-wrap:anywhere;color:var(--sky)}
+footer{background:var(--deep)}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none;max-width:40%;font-weight:400}.stack td:empty{display:none}.fig{min-height:820px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<h1>An underwriter agent that writes two lines of cover and refuses the rest, with reasons</h1>
+<p class="pitch">“Tell the agent what you are afraid of losing: it researches the risk, then either sells you cover with a clear trigger and a price, or refuses and tells you why.”</p>
+<p class="lede">Design for approval, 2026-12-03. No product code exists yet. The model judges and prices; code sets the floors, enforces the limits, rescues and pays. The money and every decision live on Hedera testnet. The insured loans live on Base Sepolia, because no lending market is live on Hedera.</p>
+<div class="ask">
+<div><b>Approve</b>The two lines (Morpho loan cover with a rescue right, USDC depeg cover on Hedera) and the three demo requests.</div>
+<div><b>Changed from the brief</b>USDC instead of HBARX for line 2: HBARX trades too thinly for a fair trigger, and Stader closed BNBx and MaticX in 2026.</div>
+<div><b>Prizes</b>Hedera Smartest DeFi plus Uniswap. Not Most Profitable, ENS or Tachi.</div>
+</div>
+</div>
+</header>
+
+<section class="plate band" aria-label="Route of one request">
+<div class="in">
+<h2>One request crosses three places in ten steps</h2>
+<div class="fig"><svg id="route" role="img" aria-label="Route of one request: input, classify, research, structure, price, decide, bind, log, execute and reserve, placed in three lanes: off-chain, Hedera testnet and Base Sepolia. Classify, price, decide and reserve involve the model."></svg></div>
+<div class="key"><span class="m">model judges</span><span>code only</span><i>the route runs in step order; a step shown in two lanes acts in both</i></div>
+</div>
+</section>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#lines">Lines</a><a href="#flow">Flow</a><a href="#demo">Demo</a><a href="#real">Real vs simulated</a><a href="#prizes">Prizes</a><a href="#needs">Needs</a><a href="#risks">Risks</a><a href="#reuse">Reuse</a>
+</nav>
+
+<section class="band" id="lines"><div class="in">
+<h2>It writes two lines; everything else must pass four checks or is refused</h2>
+<p>Every request passes the same checks: the trigger can be measured, the buyer does not control it, a data source prices it, and the loss can be valued. Then the book must have capacity. “Covers anything you describe” means it <b>evaluates</b> anything. It <b>writes</b> only what it can price.</p>
+<div class="two">
+<div class="line"><h3>Line 1: loan cover with a rescue right (Morpho Blue)</h3><p>When the loan reaches 80% LTV, the agent's rescue contract sells part of the collateral and repays debt, bringing the loan back to 70%. The fee is 0.5% of the amount repaid, against a 4.4% liquidation penalty. If the price gaps past the rescue and an outside liquidator gets there first, the agent pays the penalty. Any <code>borrow</code> or <code>withdrawCollateral</code> by the insured voids the policy. Term: 7 days.</p></div>
+<div class="line p"><h3>Line 2: USDC depeg cover on Hedera</h3><p>Pays <code>notional × (1 − 1h average price)</code> if Pyth USDC/USD averages under 0.97 for one hour. The claim is paid in HBAR from a separate reserve, so it is never paid in the asset that just failed. The model must name what the mirror node shows: USDC on Hedera (0.0.456858) has admin, freeze and supply keys set. Term: 30 days.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="flow"><div class="in">
+<h2>The floor comes from formulas; the model adds a bounded loading and decides</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Step</th><th>What happens</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>1 Input</td><td class="w">A buyer agent sends text and its addresses to <code>POST /quote</code>, an x402 endpoint that is free to ask.</td><td><span class="lane">off-chain</span></td></tr>
+<tr><td>2 Classify</td><td class="w">The model maps the request to loan, depeg or no line, and runs the four checks. If any check fails, it refuses at once.</td><td><span class="lane m">model</span></td></tr>
+<tr><td>3 Research</td><td class="w"><b>Bought over x402 on Hedera testnet (Blocky402):</b> the Supra HBAR/USD reading from <code>hbar.getqueryflow.xyz</code> (0.05 HBAR, third party; values the HBAR reserve), and a wallet-risk scan from <code>meteredsignal.vercel.app</code> (0.0025 HBAR, third party; the borrower's history). <b>Free:</b> Deribit DVOL, Binance candles since 2018, Raouf's <code>liquid.ifys.fun/api/v1</code>, Pyth Hermes, the Hedera mirror node and the Base Sepolia RPC. If a seller is down, our own mock seller replaces it, labelled as ours in the log.</td><td><span class="lane h">Hedera testnet</span></td></tr>
+<tr><td>4 Structure</td><td class="w">Code builds the trigger, the start (10 blocks after binding), the term, the payout formula, the limit and the exclusions.</td><td><span class="lane">off-chain</span></td></tr>
+<tr><td>5 Price</td><td class="w"><b>Floor, from code.</b> Line 1: max(barrier probability from DVOL, historical hit rate since 2018) × P(gap beats the rescue) × penalty. Line 2: historical depeg frequency × expected loss given a depeg. <b>Loading, from the model:</b> 1.2× to 3.0×, a range code enforces, with one sourced reason per Cork qualitative dimension (governance, contract and custody, counterparty, oracle, liquidity, track record).</td><td><span class="lane m">model</span> <span class="lane">code</span></td></tr>
+<tr><td>6 Decide</td><td class="w">Code checks capacity: claims in a 1-in-50 move must stay under the reserve, and one collateral may make up at most 40% of the book. The model then accepts, refuses or counter-offers. A quote expires after 60 s.</td><td><span class="lane m">model</span> <span class="lane">code</span></td></tr>
+<tr><td>7 Bind</td><td class="w">The buyer pays the premium over x402 in testnet USDC (0.0.429274). The agent mints an HTS policy NFT pointing to the terms on HCS. For line 1, the borrower also authorizes the rescue contract.</td><td><span class="lane h">Hedera testnet</span> <span class="lane b">Base Sepolia</span></td></tr>
+<tr><td>8 Log</td><td class="w">Every request, receipt, quote, refusal, binding, rescue and claim becomes one HCS message, with its inputs and reasons.</td><td><span class="lane h">Hedera testnet</span></td></tr>
+<tr><td>9 Execute</td><td class="w">A keeper with no model runs this. It rescues through a Uniswap v4 swap at 80% LTV. After an outside liquidation it reads <code>Liquidate</code> and pays the penalty. When the depeg trigger fires, it pays HBAR.</td><td><span class="lane b">Base Sepolia</span> <span class="lane h">Hedera testnet</span></td></tr>
+<tr><td>10 Reserve</td><td class="w">The model splits the reserve: USDC for the loan book, and HBAR for the depeg book, sized to its 1-in-50 claims plus a 1-in-50 HBAR drop. It executes the split as a swap on SaucerSwap V2 testnet (router 0.0.1414040). This is the DeFi action on Hedera.</td><td><span class="lane m">model</span> <span class="lane h">Hedera testnet</span></td></tr>
+</tbody></table></div>
+<p class="small mute">Line 1 contracts: official Morpho Blue on Base Sepolia (<code>0xBBBB…FFCb</code>, code checked with <code>cast code</code>). A new market of our tBTC/tUSDC with LLTV 86% and our own oracle, fed the real BTC path of 2026-12-03. The official Uniswap v4 PoolManager on Base Sepolia (<code>0x05E7…3408</code>), with a pool we seed. Realism check: an anvil fork of Base mainnet replays the real borrower who lost $33,234 at 12:15 UTC on 2026-12-03 (tx <code>0x43ee…ad53</code>), this time with our rescue. It is shown in the terminal, not on an explorer.</p>
+</div></section>
+
+<section class="band" id="demo"><div class="in">
+<h2>Three requests: one rescued and paid, one bound with a reserve swap, one refused</h2>
+<div class="req">
+<article><q>I have 1 BTC on Morpho on Base, borrowed 36,000 USDC. Cover me for a week.</q><p class="v y">Written</p><p>The screen shows two x402 purchases (HashScan links) and a quote card: floor, loading with reasons, capacity left, price. The buyer pays, and the NFT and the HCS message appear. Then the crash replay on the 2026-12-03 BTC path: a rescue transaction on Basescan through Uniswap v4, and the borrower keeps the loan. Loan B gets a forced 9% gap; our outside liquidator takes it, and the agent pays the penalty on Hedera.</p></article>
+<article><q>Cover my 5,000 USDC treasury on Hedera against a depeg for 30 days.</q><p class="v y">Written</p><p>The agent reads the HTS keys and the peg history, quotes, and binds. It then decides the reserve split and swaps on SaucerSwap (HashScan link). The payout path runs on a replay of the March 2023 USDC price path, labelled simulated, and pays HBAR.</p></article>
+<article><q>Cover my startup failing.</q><p class="v n">Refused</p><p>Refused in seconds, with the reason on HCS: there is no measurable trigger, the buyer controls the outcome, and no data source prices it. The counter-offer: “I can cover your treasury against a stablecoin depeg.” This is the request a stranger tries first.</p></article>
+</div>
+<p class="small mute">The screen is one local web console: the request, research receipts, the quote card and the decision, with the HCS log streamed from the mirror node beside them. Explorer tabs: HashScan (testnet) and Basescan (Base Sepolia).</p>
+</div></section>
+
+<section class="band alt" id="real"><div class="in">
+<h2>Contracts and payments are real on testnets; markets, prices and buyers are ours</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Part</th><th>Real</th><th>Simulated</th></tr></thead>
+<tbody>
+<tr><td>Hedera</td><td class="w">x402 payments via Blocky402, HCS log, HTS policy NFTs, SaucerSwap swap, claim payouts (testnet)</td><td class="w">Testnet money</td></tr>
+<tr><td>Data</td><td class="w">DVOL, Binance history, liquid.ifys.fun penalties, Pyth, mirror node; third-party x402 sellers when they are up</td><td class="w">Our mock seller when one is down (labelled)</td></tr>
+<tr><td>Base Sepolia</td><td class="w">Official Morpho Blue and Uniswap v4 contracts</td><td class="w">tBTC/tUSDC tokens, our market, our oracle, our pool liquidity, our outside liquidator</td></tr>
+<tr><td>Prices</td><td class="w">The real 2026-12-03 BTC path and the real March 2023 USDC path</td><td class="w">Pushed by us into the oracle or the watcher</td></tr>
+<tr><td>Buyers</td><td></td><td class="w">Our 3 buyer agents (allowed for Smartest DeFi, not for Most Profitable)</td></tr>
+<tr><td>Fork replay</td><td class="w">Base mainnet state, real borrower</td><td class="w">Local anvil chain, not on an explorer</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="prizes"><div class="in two">
+<div>
+<h2>Hedera Smartest DeFi plus Uniswap, two of three partner slots</h2>
+<p><b>Hedera, Smartest DeFi Agent ($7k).</b> “An AI agent that decides on and executes at least one DeFi action on Hedera testnet or mainnet, such as a trade, order, deposit, repayment or vote.” <i>Met by</i> the model's reserve split, executed on SaucerSwap testnet, plus premium deposits and claim payouts. The bonus points we earn: live data, code guardrails, the HCS decision log, multi-agent, and x402 data purchases. HCS-14 identity is optional.</p>
+<p><b>Uniswap, Build with Uniswap ($3k).</b> “A public GitHub repository with open-source code, a FEEDBACK.md file, and a completed submission to the Uniswap Developer Feedback Form … that includes the link to your FEEDBACK.md file.” <i>Met by</i> every rescue, which is a Uniswap v4 swap on the official Base Sepolia PoolManager. The README points to the exact lines.</p>
+</div>
+<div>
+<h3>Not targeted</h3>
+<p><b>Most Profitable:</b> own buyers do not count. <b>ENS:</b> cosmetic here, and it needs a live demo URL. <b>Tachi:</b> no fit. <b>Built on Hedera:</b> continuity track only.</p>
+<h3>Both prizes need a public repo</h3>
+<p>Raouf decides when it goes public. It must be before Sun 2026-12-06 18:00 CET. I push nothing until he says.</p>
+</div>
+</div></section>
+
+<section class="band alt" id="needs"><div class="in">
+<h2>Seven things only Raouf can provide or decide</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Need</th><th>Recommendation</th></tr></thead>
+<tbody>
+<tr><td class="w">Hedera testnet operator account (ECDSA, portal.hedera.com), with its key in <code>underwriter/.env</code></td><td class="w">Yes. I script the agent, reserve and 3 buyer accounts from it.</td></tr>
+<tr><td class="w">Testnet USDC on Hedera (faucet.circle.com)</td><td class="w">Yes, 100 USDC. It needs a browser login, so you do it.</td></tr>
+<tr><td class="w">Base Sepolia deployer key funded with about 0.2 ETH</td><td class="w">I generate the key and send you the address; you fund it from a faucet.</td></tr>
+<tr><td class="w">Anthropic API key for the agent (paid API)</td><td class="w">Yes, with a $20 spend cap; Opus 5.5 for the decisions only.</td></tr>
+<tr><td class="w">Base mainnet RPC URL for the fork replay</td><td class="w">Your existing key; read-only.</td></tr>
+<tr><td class="w">Paid x402 data on Base mainnet (duoleads $0.003, CoinGecko $0.005)</td><td class="w"><b>No.</b> Testnet sellers and free sources are enough.</td></tr>
+<tr><td class="w">Hedera Discord: does insuring a loan on another chain count?</td><td class="w">Ask early. The reserve swap meets the rule either way.</td></tr>
+</tbody></table></div>
+<p class="small mute">Also his: the public repo moment, the 2–4 minute video in his own voice, and the Uniswap feedback form. I write the script and the shot list.</p>
+</div></section>
+
+<section class="band" id="risks"><div class="in">
+<h2>Ten risks, ranked</h2>
+<ol class="risks">
+<li><b>“Covers anything” over-promises.</b> It writes two lines, so a flight-delay request gets a refusal or a counter-offer. <i>Do:</i> say “two lines today”. The refusal names the check that failed. Stretch goal: a third line paying on a threshold of any public numeric feed, priced from that feed's own history.</li>
+<li><b>Hedera carries the money, not the risk.</b> The loans sit on Base, and a judge may call the reserve swap a gesture. <i>Do:</i> the depeg line is fully Hedera-native, and the swap follows from underwriting.</li>
+<li><b>We create the testnet markets.</b> The contracts are real; the markets and the liquidity are ours. <i>Do:</i> show the mainnet-fork replay of the real $33,234 liquidation in the video.</li>
+<li><b>SaucerSwap testnet may lack a USDC/HBAR pool.</b> Then we seed one, which is weaker. Check this first in the build.</li>
+<li><b>Third-party x402 sellers may vanish.</b> They are hackathon endpoints. The fallback is our own labelled sellers, which loses the third-party point.</li>
+<li><b>Insurance on Hedera x402 already exists.</b> Creance (binding quotes with capacity, for job-loss cover) and Skjol (vessel delay, fixed rules) are live on testnet, and five liquidation-cover repos exist. <i>Ours differs:</i> one agent across lines, reasoned refusals, and a rescue before any payout.</li>
+<li><b>The loading can look arbitrary.</b> <i>Do:</i> show floor and loading separately, give each reason its source, and keep the code bounds.</li>
+<li><b>The rescue contract holds a strong permission.</b> Morpho authorization is all-or-nothing. The contract is narrow, testnet only and unaudited, and the README says so.</li>
+<li><b>No live depeg on testnet.</b> The payout is a labelled replay; the watcher runs on real Pyth prices.</li>
+<li><b>Reused code.</b> Raouf accepted reusing pre-event code. The README separates reused from new; commits stay small.</li>
+</ol>
+</div></section>
+
+<footer class="band" id="reuse"><div class="in">
+<h2>Reused, credited</h2>
+<p><b>Raouf's lw-platform:</b> <code>LiquidatorBase</code> (Uniswap v3/v4 hops, settlement), <code>MorphoLiquidator</code> (the demo's outside liquidator), fork tests, and the public liquid.ifys.fun API. All of it is copied into <code>underwriter/contracts/vendor/</code> with its origin. <b>Cork skills:</b> the method only (six qualitative dimensions; the erc20-check token checks, adapted to HTS keys). Nothing calls or writes to Cork systems. <b>Research:</b> <code>research/liquidation-cover/findings.md</code> (calibration, refusal and abuse rules).</p>
+<p class="small mute">Facts checked on 2026-12-03: Morpho Blue code on Base Sepolia (<code>cast code</code>), the Uniswap v4 Base Sepolia table (developers.uniswap.org), the SaucerSwap testnet IDs (docs.saucerswap.finance), USDC's HTS keys (mainnet mirror node), and the x402 testnet sellers (census probes of 2026-12-02; not re-probed). The Stader wind-downs come from a web search and Stader's blog titles. No build-time estimates, by rule.</p>
+</div></footer>
+
+<script>
+{
+const S=[["Input","o",0],["Classify","o",1],["Research","h",0],["Structure","o",0],["Price","o",1],["Decide","o",1],["Bind","hb",0],["Log","h",0],["Execute","bh",0],["Reserve","h",1]];
+const L=[["o","Off-chain: model and code"],["h","Hedera testnet"],["b","Base Sepolia"]];
+const s=document.getElementById('route');
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const v=W<620;let g='';
+const n=S.length,lanes=L.length;
+if(!v){const top=10,lh=(H-top-10)/lanes,ml=Math.min(170,W*.17),xs=i=>ml+(W-ml-40)*(i+.5)/n,ly=k=>top+lh*k+lh/2;
+L.forEach(([k,t],j)=>{g+=`<rect x="0" y="${top+lh*j}" width="${W}" height="${lh-4}" fill="${j%2?'#0c2846':'#0a2540'}"/><text x="12" y="${top+lh*j+24}" style="fill:var(--mute)">${t}</text>`});
+let pts=[];S.forEach(([t,z],i)=>{for(const c of z)pts.push([xs(i),ly(L.findIndex(l=>l[0]===c))])});
+g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--sky)" stroke-width="2.5" stroke-linejoin="round" opacity=".55"/>`;
+S.forEach(([t,z,m],i)=>{[...z].forEach((c,q)=>{const x=xs(i),y=ly(L.findIndex(l=>l[0]===c));g+=`<circle cx="${x}" cy="${y}" r="${q?9:13}" fill="${m?'var(--pink)':'var(--sky)'}" stroke="var(--deep)" stroke-width="3"/>`;if(!q)g+=`<text x="${x}" y="${y-22}" text-anchor="middle" style="font-weight:600">${i+1} ${t}</text>`})});
+}else{const top=40,ml=10,cw=(W-ml-10)/lanes,cx=k=>ml+cw*k+cw/2,ys=i=>top+(H-top-20)*(i+.5)/n;
+L.forEach(([k,t],j)=>{g+=`<rect x="${ml+cw*j}" y="0" width="${cw-3}" height="${H}" fill="${j%2?'#0c2846':'#0a2540'}"/><text x="${cx(j)}" y="22" text-anchor="middle" style="fill:var(--mute);font-size:13px">${t.split(':')[0]}</text>`});
+let pts=[];S.forEach(([t,z],i)=>{for(const c of z)pts.push([cx(L.findIndex(l=>l[0]===c)),ys(i)])});
+g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--sky)" stroke-width="2.5" opacity=".55"/>`;
+S.forEach(([t,z,m],i)=>{[...z].forEach((c,q)=>{const x=cx(L.findIndex(l=>l[0]===c)),y=ys(i);g+=`<circle cx="${x}" cy="${y}" r="${q?8:11}" fill="${m?'var(--pink)':'var(--sky)'}" stroke="var(--deep)" stroke-width="3"/>`;if(!q)g+=`<text x="${x}" y="${y-17}" text-anchor="middle" style="font-weight:600;font-size:13px">${i+1} ${t}</text>`})});}
+s.innerHTML=g};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}
+</script>
+</body>
+</html>
