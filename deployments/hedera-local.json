@@ -1,0 +1,50 @@
+{
+  "network": "local",
+  "topic": "0.0.1032",
+  "policyToken": "0.0.1033",
+  "factory": "0x8a7fa94487d0d0460550e5f3f80a663c39ac8b10",
+  "template": "0x0692b1208653D72cD0FFA3fcb894b4f669C5C2b9",
+  "pyth": "0x23f5e49569a835d7bf9aefd30e4f60cdd570f225",
+  "buyers": {
+    "btc-borrower": {
+      "id": "0.0.1037",
+      "evm": "0xc24253061f26f831da60cda81cc45211806e2600"
+    },
+    "dao-treasury": {
+      "id": "0.0.1038",
+      "evm": "0xc97492e19aff44e07e7f041f9d0abbf6627bbacd"
+    },
+    "founder": {
+      "id": "0.0.1039",
+      "evm": "0x58122b824f7fa1763d0a5ce4bc169bc30d8d19de"
+    },
+    "payroll": {
+      "id": "0.0.1040",
+      "evm": "0x5443657576d94546123752b8f455a39621c19b2d"
+    },
+    "vault-lender": {
+      "id": "0.0.1041",
+      "evm": "0x482a518f728c0e4c42b243207e37fc7ec0a9986f"
+    },
+    "staker": {
+      "id": "0.0.1042",
+      "evm": "0xea7097a48ede169118e91bbbde433b97888b8f8a"
+    },
+    "token-founder": {
+      "id": "0.0.1043",
+      "evm": "0x38c9b618a963f921b0f586fc1592662e9031cd0d"
+    },
+    "farmer": {
+      "id": "0.0.1044",
+      "evm": "0x02939479b4a2bb62e48d5f17fefd08d75d575a71"
+    },
+    "market-maker": {
+      "id": "0.0.1045",
+      "evm": "0x2a24ec90fb34c3d32cf23b80d0d2be263dcdfdd9"
+    },
+    "hot-wallet": {
+      "id": "0.0.1046",
+      "evm": "0x38ec4469abff776d51b8f815f39616217644bce4"
+    }
+  }
+}
