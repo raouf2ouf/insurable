@@ -93,7 +93,7 @@ BASE_RPC_URL=<archive RPC for Base> npm run server
 open http://localhost:4402
 ```
 
-The console has four buttons: the loan request, the crash replay, the board of nine requests, and the depeg claim. `npm run ask -- <buyer>` underwrites one request in the terminal. `npm run replay` runs the loan rescue alone.
+The console has four buttons: the loan request, the crash replay, the board of ten requests, and the depeg claim. `npm run ask -- <buyer>` underwrites one request in the terminal. `npm run replay` runs the loan rescue alone.
 
 ### Settings (`.env`, never committed)
 
@@ -115,13 +115,35 @@ The console has four buttons: the loan request, the crash replay, the board of n
 | The rescue on real Uniswap liquidity (on the fork) | Pyth readings come from MockPyth, because Hermes needs an API key. The depeg claim replays 2023-03-11 prices. |
 | | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR). |
 
+## The reserve swap on SaucerSwap (Hedera DeFi action)
+
+The agent decides how much of its free HBAR reserve to hold in USDC and swaps it on SaucerSwap V2 (`src/hedera/reserve-swap.ts`).
+- The model proposes the share and gives its reason.
+- Code caps the share at 50%. It also caps the size at what the live quote fills within 2% of the pool's price.
+- Code sets the minimum output at 0.5% under the quote.
+- The swap goes through `multicall(exactInput, refundETH)` on the V2 router, with HBAR as value, and is logged on HCS.
+
+`npm run saucer:check` is a read-only pre-flight on testnet (mirror node and `eth_call` only). It writes `deployments/saucerswap-testnet.json`.
+
+Pools found on 2026-12-03:
+
+| Pool | Holds | Quotes |
+|---|---|---|
+| WHBAR/USDC (token 0.0.5449), 0.3% | 7,905 WHBAR and 29,120 USDC | 100 HBAR → 230.86 USDC (1.45% impact); 1,000 HBAR → 2,098 USDC (10.4%) |
+| WHBAR/SAUCE, 0.3% | | |
+
+- Circle's testnet USDC (0.0.429274) has no V2 pool with WHBAR.
+- Two other recent "USDC" tokens have empty pools. Tokens are pinned by id, never chosen by name.
+
+`npm run reserve:swap` is a dry run: quotes, the model's decision and the calldata. Adding `--execute` with `NETWORK=testnet` sends the swap. That path has not run yet, because it needs the testnet agent account.
+
 ## Not built yet
 
-- No SaucerSwap reserve swap, the planned Hedera DeFi action. It needs testnet.
+- The reserve swap has not executed: it waits on a testnet account.
 - No x402 purchases of third-party data. All sources are free.
-- No history for `evm-event` and `public-feed` triggers. They are refused at "data to price it".
-- No Base Sepolia deployment.
-- Uniswap v4 hops are not exercised.
+- No history for `evm-event` (pause, governance) and `public-feed` triggers. They are refused at "data to price it". Chainlink staleness (`oracle-stale`) is built, backtested on every round of the feed since 2024.
+- No Base Sepolia deployment; the fork shows the real case.
+- Uniswap v4 hops are present but not exercised (v3 qualifies for the prize).
 
 ## Credits and AI use
 
