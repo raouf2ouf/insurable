@@ -25,7 +25,7 @@ Built for ETHGlobal Agentic Markets (2026-12). Hedera carries the money and the 
 8. Binding mints an **HTS** NFT to the buyer and clones the one reviewed **policy template**, which holds the full cap. Every quote, refusal, bind, premium, rescue and settlement is logged on **HCS**.
 9. Settlement uses no model:
    - Price policies verify signed Pyth readings and pay automatically.
-   - For loans, a keeper calls `RescueRight` at 80% LTV. It sells part of the collateral on Uniswap, repays debt, and must end at or below 76% LTV.
+   - For loans, a keeper calls `RescueRight` at 80% LTV. It sells part of the collateral on Uniswap, repays debt, and must end between 68% and 76% LTV (it can neither leave the loan too high nor sell more than needed).
 
 10. The underwriter has an **ERC-8004** identity on Hedera's EVM. Buyers' agents rate it in the Reputation Registry, from their own accounts, only on outcomes anyone can check. Each feedback file cites the x402 premium payment, the HCS entry and the transaction.
     - After a rescue, the borrower posts the measured net saving: penalty avoided, minus rescue cost, minus premium.
@@ -43,7 +43,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | Loading and its reason | Model (loading) | Clamped to 1.2–3.0×, ≥1.5× for new recipes (`src/engine/pricing.ts`) |
 | Cover size | Code (`src/engine/capacity.ts`) | On-chain recipe cap (`CoverFactory.recipeCap`) |
 | Counter-offer on a refusal | Model (counter) | Only recipes that pass the checks today; only thresholds not yet crossed |
-| Rescue size and route | Keeper code (`src/keeper/fork.ts`, `planRescue`) from Uniswap quotes | `RescueRight`: ≥80% LTV to act, ≤76% after, fee ≤0.5%, each sale within 3% of the oracle |
+| Rescue size and route | Keeper code (`src/keeper/fork.ts`, `planRescue`) from Uniswap quotes | `RescueRight`: ≥80% LTV to act, 68–76% after, fee ≤0.5%, each sale within 3% of the oracle |
 | Payout | Contract (`CoverPolicy`) | Feed id, window, minimum samples, average, cap, term |
 
 ## Code map

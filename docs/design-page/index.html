@@ -139,7 +139,7 @@ footer{background:var(--deep)}
 <h2>Three contracts carry all the money</h2>
 <p><b><code>CoverPolicy</code></b> is the reviewed template, cloned with EIP-1167. Each policy holds its whole cap. It pays once, sends the change back to the agent, and closes.</p>
 <p><b><code>CoverFactory</code></b> sets each recipe's cap (with a logged reason), writes policies, and rejects any policy above its recipe cap.</p>
-<p><b><code>RescueRight</code></b> acts only at ≥80% LTV and must end at ≤76%, aiming for 70%. Its fee is ≤0.5% of the debt repaid. Each sale must land within 3% of the oracle price, split over Uniswap pools. Leftover collateral goes back to the borrower.</p>
+<p><b><code>RescueRight</code></b> acts only at ≥80% LTV and must end between 68% and 76%, aiming for 70%. Its fee is ≤0.5% of the debt repaid. Each sale must land within 3% of the oracle price, split over Uniswap pools. Leftover collateral goes back to the borrower.</p>
 </div>
 <div>
 <h3>Tested</h3>

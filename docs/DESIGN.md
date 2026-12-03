@@ -49,7 +49,7 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 
 - **`CoverPolicy`** is the reviewed template. It is cloned with EIP-1167. Each policy holds its whole cap in HBAR, so a claim never waits on the reserve. It pays once, then closes.
 - **`CoverFactory`** holds the template. It sets each recipe's cap (`setRecipeCap`, emitting a reason), writes policies, and rejects any policy over its recipe's cap (`OverCapacity`).
-- **`RescueRight`** is the narrow rescue contract a borrower authorizes in Morpho Blue. It acts only at ≥80% LTV and must end at ≤76% (aiming for 70%). The fee is ≤0.5% of the debt repaid. Each sale must land within 3% of the oracle price, and sales are split across Uniswap v3 pools. Leftover collateral goes back to the borrower.
+- **`RescueRight`** is the narrow rescue contract a borrower authorizes in Morpho Blue. It acts only at ≥80% LTV and must end between 68% and 76% (aiming for 70%), so it can never sell more than the band needs. The fee is ≤0.5% of the debt repaid. Each sale must land within 3% of the oracle price, and sales are split across Uniswap v3 pools. Leftover collateral goes back to the borrower.
 - Tests: `RescueRight` 10, `CoverPolicy`/`CoverFactory` 13, plus the mainnet-fork replay test. All pass.
 
 ## The demo
