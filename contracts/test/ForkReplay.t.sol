@@ -56,7 +56,7 @@ contract ForkReplayTest is Test {
         vm.prank(BORROWER);
         IMorphoFork(MORPHO).setAuthorization(address(rescue), true);
         vm.prank(agent);
-        rescue.setCover(mp, BORROWER, RescueRight.Cover(8000, 7600, 50, 300, uint64(block.timestamp + 7 days), 1));
+        rescue.setCover(mp, BORROWER, RescueRight.Cover(8000, 7600, 6800, 50, 300, uint64(block.timestamp + 7 days), 1));
     }
 
     function _debtAndColl() internal view returns (uint256 debt, uint256 coll) {

@@ -35,7 +35,8 @@ interface IOracleMin {
  * narrow contract the borrower authorizes in Morpho (Morpho's authorization is all-or-nothing, so the limits live here):
  *
  *   - only the keeper (executor) acts, only on a cover the agent (owner) registered, only before the cover expires;
- *   - only at or above the trigger LTV, and the loan must end lower and at or under `maxAfterBps`;
+ *   - only at or above the trigger LTV, and the loan must end lower, at or under `maxAfterBps` and at or above `minAfterBps`
+ *     (the floor: the keeper cannot sell more than the band needs, nor close the loan, which would also inflate its fee);
  *   - the collateral must sell within `maxSlippageBps` of the oracle price, so the keeper cannot dump it cheaply;
  *   - the agent's fee is at most `feeBps` of the debt repaid; everything the sale raises above debt + fee goes to the borrower;
  *   - it never borrows, never withdraws without repaying in the same call, and holds nothing between transactions.
@@ -46,6 +47,7 @@ contract RescueRight is LiquidatorBase {
     struct Cover {
         uint16 triggerBps; // act at or above this LTV
         uint16 maxAfterBps; // the loan must end at or under this LTV
+        uint16 minAfterBps; // ... and at or above this one: no selling beyond what the band needs
         uint16 feeBps; // agent's fee, in bps of the debt repaid (at most 100)
         uint16 maxSlippageBps; // the sale must fetch at least oracle value x (1 - this)
         uint64 expiry; // unix seconds
@@ -85,6 +87,7 @@ contract RescueRight is LiquidatorBase {
     error NotAuthorized();
     error BelowTrigger(uint256 ltvBps, uint256 triggerBps);
     error StillTooHigh(uint256 ltvBps, uint256 maxAfterBps);
+    error OverSold(uint256 ltvBps, uint256 minAfterBps);
     error BadCover();
     error SoldTooCheap(uint256 got, uint256 floor);
 
@@ -105,7 +108,8 @@ contract RescueRight is LiquidatorBase {
     /// The agent registers the right when the policy binds. The trigger must sit under the market's liquidation LTV.
     function setCover(MarketParams calldata mp, address borrower, Cover calldata c) external onlyOwner {
         if (
-            c.maxAfterBps >= c.triggerBps || uint256(c.triggerBps) * 1e14 >= mp.lltv || c.feeBps > 100 || c.maxSlippageBps > 1000
+            c.maxAfterBps >= c.triggerBps || c.minAfterBps == 0 || c.minAfterBps > c.maxAfterBps || c.maxAfterBps - c.minAfterBps > 1000
+                || uint256(c.triggerBps) * 1e14 >= mp.lltv || c.feeBps > 100 || c.maxSlippageBps > 1000
                 || c.expiry <= block.timestamp
         ) revert BadCover();
         bytes32 id = marketId(mp);
@@ -162,6 +166,7 @@ contract RescueRight is LiquidatorBase {
 
         uint256 afterLtv = ltvBps(mp, borrower);
         if (afterLtv > c.maxAfterBps || afterLtv >= before) revert StillTooHigh(afterLtv, c.maxAfterBps);
+        if (afterLtv < c.minAfterBps) revert OverSold(afterLtv, c.minAfterBps); // a fully repaid loan reads 0 and lands here
         fee = _fee;
         emit Deleveraged(borrower, id, c.policyId, repayAssets, _total(mp.loanToken, sales), fee, before, afterLtv);
         _profit = fee;

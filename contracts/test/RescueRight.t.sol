@@ -67,7 +67,7 @@ contract RescueRightTest is Test, DemoSetup {
 
     function _cover(address who) internal {
         vm.prank(r.agent);
-        RescueRight(payable(d.rescue)).setCover(d.market, who, RescueRight.Cover(8000, 7200, 50, 300, uint64(block.timestamp + 7 days), 1));
+        RescueRight(payable(d.rescue)).setCover(d.market, who, RescueRight.Cover(8000, 7200, 6500, 50, 300, uint64(block.timestamp + 7 days), 1));
     }
 
     /// Oracle and pool move together: the feeder pushes, an arbitrageur trades the pool to the same price.
@@ -217,15 +217,15 @@ contract RescueRightTest is Test, DemoSetup {
         vm.startPrank(r.agent);
         uint64 exp = uint64(block.timestamp + 1 days);
         vm.expectRevert(RescueRight.BadCover.selector);
-        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8700, 7000, 50, 300, exp, 1)); // trigger past LLTV
+        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8700, 7000, 6500, 50, 300, exp, 1)); // trigger past LLTV
         vm.expectRevert(RescueRight.BadCover.selector);
-        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7000, 500, 300, exp, 1)); // fee 5%
+        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7000, 6500, 500, 300, exp, 1)); // fee 5%
         vm.expectRevert(RescueRight.BadCover.selector);
-        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 8100, 50, 300, exp, 1)); // ceiling over trigger
+        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 8100, 7500, 50, 300, exp, 1)); // ceiling over trigger
         vm.stopPrank();
         vm.prank(r.outsider);
         vm.expectRevert(LiquidatorBase.Unauthorized.selector);
-        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7200, 50, 300, exp, 1));
+        RescueRight(payable(d.rescue)).setCover(d.market, borrower, RescueRight.Cover(8000, 7200, 6500, 50, 300, exp, 1));
     }
 
     // ------------------------------------------------------------ the gap: an outsider liquidates first, the cover pays
