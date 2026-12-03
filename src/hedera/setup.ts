@@ -7,6 +7,7 @@ import { clientFor, createAccount, createPolicyNft, createTopic } from "./client
 import { saveDeployment, saveBuyerKeys, buyerKeys, type HederaDeployment } from "./deployments.js";
 import { artifact, hederaClients } from "../evm/chains.js";
 import { BUYERS } from "../demo/buyers.js";
+import { deployIdentity } from "../identity/erc8004.js";
 
 const PYTH_HEDERA = "0xA2aa501b19aff244D90cc15a4Cf739D2725B5729"; // Pyth on Hedera testnet and mainnet (docs.pyth.network contract addresses)
 
@@ -36,6 +37,9 @@ async function main() {
   const template = (await pub.readContract({ address: factory, abi: f.abi, functionName: "template" })) as `0x${string}`;
   console.log("factory", factory, "template", template);
 
+  const identity = await deployIdentity(topic);
+  console.log("ERC-8004 identity", identity.identityRegistry, "reputation", identity.reputationRegistry, "agentId", identity.agentId);
+
   const keys = buyerKeys();
   const buyers: HederaDeployment["buyers"] = {};
   for (const b of BUYERS) {
@@ -45,7 +49,7 @@ async function main() {
     console.log("buyer", b.handle, a.id);
   }
   saveBuyerKeys(keys);
-  saveDeployment({ network: config.network, topic, policyToken, factory, template, pyth, buyers });
+  saveDeployment({ network: config.network, topic, policyToken, factory, template, pyth, buyers, identity });
   op.close();
   ag.close();
 }

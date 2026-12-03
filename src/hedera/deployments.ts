@@ -10,6 +10,8 @@ export interface HederaDeployment {
   template: `0x${string}`;
   pyth: `0x${string}`;
   buyers: Record<string, { id: string; evm: `0x${string}` }>;
+  /** ERC-8004 registries on Hedera's EVM and the underwriter's agentId */
+  identity?: { identityRegistry: `0x${string}`; reputationRegistry: `0x${string}`; agentId: number };
 }
 
 const path = () => resolve(ROOT, `deployments/hedera-${config.network}.json`);

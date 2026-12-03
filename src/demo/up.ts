@@ -92,7 +92,7 @@ async function ensureSetup() {
   try {
     // entity endpoints, not /messages: that one answers 200 with an empty list for a topic that does not exist
     const d = loadDeployment();
-    ok = (await up(`${MIRROR}/topics/${d.topic}`)) && (await up(`${MIRROR}/contracts/${d.factory}`));
+    ok = !!d.identity && (await up(`${MIRROR}/topics/${d.topic}`)) && (await up(`${MIRROR}/contracts/${d.factory}`)) && (await up(`${MIRROR}/contracts/${d.identity.reputationRegistry}`));
   } catch {
     ok = false;
   }
@@ -108,7 +108,7 @@ async function ensureSetup() {
 }
 
 function ensureContracts() {
-  if (existsSync(resolve(ROOT, "contracts/out/CoverFactory.sol/CoverFactory.json"))) return;
+  if (["CoverFactory", "IdentityRegistry", "ReputationRegistry"].every((n) => existsSync(resolve(ROOT, `contracts/out/${n}.sol/${n}.json`)))) return;
   log("building contracts…");
   const home = resolve(process.env.HOME ?? "", ".foundry/bin/forge");
   const forge = process.env.FORGE_BIN ?? (spawnSync("forge", ["--version"], { stdio: "ignore" }).status === 0 ? "forge" : home);
