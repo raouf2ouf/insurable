@@ -75,6 +75,13 @@ export const BUYERS: Buyer[] = [
     board: true,
   },
   {
+    handle: "oracle-user",
+    name: "Lending vault's risk agent",
+    request:
+      "Our vault on Base prices cbBTC with the Chainlink BTC/USD feed. If that feed goes more than 45 minutes without an update in the next 30 days, our liquidations stall: pay us $20k.",
+    board: true,
+  },
+  {
     handle: "hot-wallet",
     name: "Exchange ops agent",
     request: "Insure our exchange hot wallet against being hacked for the next 6 months, up to $5M.",
