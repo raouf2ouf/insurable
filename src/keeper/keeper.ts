@@ -6,13 +6,33 @@ import { RESCUE } from "../underwriter/loan.js";
 import { authorizeAsBorrower, borrowerEquity, executeRescue, loadRounds, loanPosition, ltvBps, planRescue, pushRound, setCover, setupLoanDemo, startFork, tryOutsideLiquidation, type LoanDemo } from "./fork.js";
 import { hcs, hederaEvmLink, short } from "../underwriter/bind.js";
 import { binance } from "../data/sources.js";
-import { artifact, hederaClients } from "../evm/chains.js";
+import { artifact, hederaClients, hederaEvm } from "../evm/chains.js";
+import { giveFeedback } from "../identity/erc8004.js";
 import { party } from "../hedera/accounts.js";
 import { loadDeployment } from "../hedera/deployments.js";
 import { FEEDS } from "../engine/recipe.js";
 import { book, saveBook } from "../underwriter/book.js";
 
 const lane = "keeper";
+const PENALTY_USD = 33_234; // the real liquidation penalty this loan paid on mainnet, 2026-12-03 12:55:28 UTC
+
+/**
+ * The buyer's agent rates the underwriter in the ERC-8004 Reputation Registry, from its own account, on an outcome anyone can
+ * check: the feedback file cites the x402 premium payment, the HCS entry and the transaction that paid or rescued.
+ */
+async function rateAgent(buyer: string, serial: number, f: { value: number; tag1: string; tag2: string; say: string; extra: Record<string, unknown> }) {
+  const dep = loadDeployment();
+  const from = dep.buyers[buyer]?.id ?? buyer;
+  const p = (await book()).find((x) => x.serial === serial);
+  const proofOfPayment = p?.premiumTx ? { fromAddress: from, toAddress: party("agent").id, chainId: `hedera:${config.network}`, txHash: p.premiumTx } : undefined;
+  try {
+    const r = await giveFeedback(buyer, { value: f.value, decimals: 0, tag1: f.tag1, tag2: f.tag2, extra: { policySerial: serial, ...(proofOfPayment ? { proofOfPayment } : {}), ...f.extra } });
+    publish({ lane, kind: "reputation", chain: "hedera", title: `ERC-8004: ${buyer} (${from}) rates agent #${dep.identity!.agentId}: ${f.say}`, link: hederaEvmLink(r.hash), detail: { tx: r.hash, index: r.index, file: r.file } });
+    await hcs(lane, { t: "feedback", from, agentId: dep.identity!.agentId, tag1: f.tag1, tag2: f.tag2, value: f.value, index: r.index, tx: r.hash });
+  } catch (e) {
+    publish({ lane, kind: "error", title: `ERC-8004 feedback from ${buyer} failed: ${(e as Error).message.slice(0, 160)}` });
+  }
+}
 const time = (t: number) => new Date(t * 1000).toISOString().slice(11, 19);
 const btc = (a: string) => `$${(Number(a) / 1e8).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 const forkLink = (h: string) => `fork:${h}`; // anvil fork: no public explorer; the hash is shown in full
@@ -48,6 +68,7 @@ export async function replayLoan(serial: number, paceMs = 120): Promise<void> {
     const { rounds } = loadRounds();
     publish({ lane, kind: "keeper", chain: "base-fork", title: `replaying ${rounds.length} real Chainlink BTC/USD rounds, 09:38 to 12:55 UTC` });
     let rescued = false;
+    let rescue: { costUsd: number; tx: string; hcs: number; ltvBefore: number; ltvAfter: number } | null = null;
     for (const r of rounds.slice(1)) {
       await pushRound(r);
       const ltv = (await ltvBps(d.rescue)) / 100;
@@ -67,8 +88,9 @@ export async function replayLoan(serial: number, paceMs = 120): Promise<void> {
           title: `RESCUED in ${(ms / 1000).toFixed(1)}s: LTV ${ltv.toFixed(2)}% → ${(res.ltvAfter / 100).toFixed(2)}%. Borrower's all-in cost $${costUsd.toLocaleString("en-US")} (agent fee ${(Number(res.fee) / 1e6).toFixed(0)} USDC + pool fees and impact)`,
           detail: { tx: res.hash, costUsd, feeUsdc: Number(res.fee) / 1e6 }, link: forkLink(res.hash),
         });
-        await hcs(lane, { t: "rescued", serial, chain: "base-fork", block: Number((await (await import("./fork.js")).forkPub().getBlockNumber())), tx: res.hash, ltvBefore: ltv, ltvAfter: res.ltvAfter / 100, repaidUsdc: Math.round(Number(plan.repay) / 1e6), feeUsdc: Math.round(Number(res.fee) / 1e6), costUsd, at: time(r.updatedAt) });
+        const logged = await hcs(lane, { t: "rescued", serial, chain: "base-fork", block: Number((await (await import("./fork.js")).forkPub().getBlockNumber())), tx: res.hash, ltvBefore: ltv, ltvAfter: res.ltvAfter / 100, repaidUsdc: Math.round(Number(plan.repay) / 1e6), feeUsdc: Math.round(Number(res.fee) / 1e6), costUsd, at: time(r.updatedAt) });
         rescued = true;
+        rescue = { costUsd, tx: res.hash, hcs: logged.sequence, ltvBefore: ltv, ltvAfter: res.ltvAfter / 100 };
         await new Promise((x) => setTimeout(x, 1500));
       }
       await new Promise((x) => setTimeout(x, rescued ? paceMs / 3 : paceMs));
@@ -79,6 +101,21 @@ export async function replayLoan(serial: number, paceMs = 120): Promise<void> {
     publish({ lane, kind: "keeper", chain: "base-fork", title: `${time(last.updatedAt)} UTC, BTC ${btc(last.answer)}: on mainnet this loan was liquidated at 12:55:28 for a $33,234 penalty. Here it sits at ${ltv.toFixed(2)}% LTV (debt ${(Number(p.debt) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC)` });
     const liq = await tryOutsideLiquidation();
     publish({ lane, kind: liq.ok ? "error" : "rescue", chain: "base-fork", title: liq.ok ? "outside liquidation possible" : `outside liquidator tries: Morpho says "${liq.reason}"` });
+    if (rescue && !liq.ok) {
+      // the saving is only real once the loan has passed the moment it was liquidated on mainnet
+      const policy = (await book()).find((x) => x.serial === serial);
+      const premiumUsd = Math.round(policy?.premiumUsd ?? 0);
+      const net = PENALTY_USD - rescue.costUsd - premiumUsd;
+      await rateAgent(policy?.buyer ?? "btc-borrower", serial, {
+        value: net, tag1: "net-saving-usd", tag2: "morpho-loan-rescue",
+        say: `net saving $${net.toLocaleString("en-US")} (penalty $${PENALTY_USD.toLocaleString("en-US")} − rescue cost $${rescue.costUsd.toLocaleString("en-US")} − premium $${premiumUsd.toLocaleString("en-US")})`,
+        extra: {
+          measured: { penaltyAvoidedUsd: PENALTY_USD, rescueCostUsd: rescue.costUsd, premiumUsd, ltvBefore: rescue.ltvBefore, ltvAfter: rescue.ltvAfter, outsideLiquidation: liq.reason },
+          rescueTx: { chain: "base-mainnet-fork", txHash: rescue.tx },
+          hcs: { topic: loadDeployment().topic, sequence: rescue.hcs },
+        },
+      });
+    }
   } finally {
     replaying = false;
   }
@@ -121,7 +158,12 @@ export async function replayDepegClaim(policy: Hex, serial: number, recipeId: st
   const b = await book();
   const p = b.find((x) => x.serial === serial);
   if (p) { p.status = "paid"; await saveBook(b); }
-  await hcs(lane, { t: "settled", serial, recipeId, clean: true, how: "paid", tx: hash, replay: "USDC/USDT 2023-03-11 closes on MockPyth" });
+  const settled = await hcs(lane, { t: "settled", serial, recipeId, clean: true, how: "paid", tx: hash, replay: "USDC/USDT 2023-03-11 closes on MockPyth" });
+  await rateAgent(p?.buyer ?? "dao-treasury", serial, {
+    value: 100, tag1: "claim-paid", tag2: "USDC/USD",
+    say: "claim paid in full by the policy contract (100/100)",
+    extra: { payoutTx: { chainId: `eip155:${hederaEvm.id}`, txHash: hash, from: policy }, hcs: { topic: dep.topic, sequence: settled.sequence }, replay: "USDC/USDT 2023-03-11 closes on MockPyth" },
+  });
 }
 
 void artifact;
