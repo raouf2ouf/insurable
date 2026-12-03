@@ -17,7 +17,9 @@
     "ask": "tsx src/demo/ask.ts",
     "replay": "tsx src/demo/loan-replay.ts",
     "saucer:check": "tsx src/hedera/saucerswap-check.ts",
-    "reserve:swap": "tsx src/hedera/reserve-swap.ts"
+    "reserve:swap": "tsx src/hedera/reserve-swap.ts",
+    "demo": "tsx src/demo/up.ts",
+    "demo:down": "tsx src/demo/up.ts --down"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
