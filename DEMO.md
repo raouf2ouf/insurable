@@ -21,7 +21,7 @@ Before recording:
 | 1:20 | At 81.16% LTV: plan, then RESCUED. The white line drops to 70%. | "At 80% the keeper (no model here) sizes a sale from live Uniswap quotes, splits it over two pools, and brings the loan back to 70%." |
 | 1:35 | The tile shows **−$12,138** next to **−$33,234**. At 12:55: "position is healthy". | "All in, the borrower paid twelve thousand one hundred dollars instead of thirty-three thousand. At 12:55, when the real loan was liquidated, an outside liquidator tries here and Morpho says: position is healthy." |
 | 1:55 | Point at the Limits box. | "The model can't touch these: act only at 80%, end at or under 76%, fee half a percent, each sale within 3% of the oracle." |
-| 2:05 | Click **2 · Board**. Nine lanes fill at once. | "One agent, not two products. Nine buyers ask at once." |
+| 2:05 | Click **2 · Board**. Ten lanes fill at once. | "One agent, not two products. Ten buyers ask at once." |
 | 2:20 | Refusals turn red: startup, hot wallet, a new token, rain from the co-op's own gauge. Zoom on one failed check. | "Startup failing: no trigger anyone can read, and the founder controls it. Refused. Rain gauge: the buyer would be the only judge of their own payout. Refused, with the check named, and an offer it *can* write." |
 | 2:45 | Composed products: stETH APY, Morpho withdrawals frozen, EUR payroll, each at $2,500. The DAO depeg is cut to $100k of what it asked. | "These three it had never seen. It builds them from the same parts, backtests them, and writes them small: $2,500 each, growing only with a clean track record on Hedera. The DAO asked for more than the book allows; code cut it." |
 | 3:05 | Market maker walks away at 27.7%. | "And one buyer says no to the price. That's fine." |

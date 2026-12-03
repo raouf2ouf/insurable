@@ -20,7 +20,7 @@ The first design wrote two fixed lines (Morpho loan cover, USDC depeg). Raouf as
 
 | Primitive | Options |
 |---|---|
-| Trigger source | `price`: Pyth feed (USDC, BTC, ETH, HBAR, SOL, EUR, GBP) · `loan-ltv`: a Morpho Blue position · `protocol-metric`: Morpho market utilization, DefiLlama pool APY or TVL · `evm-event`: a contract event · `public-feed`: an off-chain number |
+| Trigger source | `price`: Pyth feed (USDC, BTC, ETH, HBAR, SOL, EUR, GBP) · `loan-ltv`: a Morpho Blue position · `oracle-stale`: a Chainlink feed on Base going silent · `protocol-metric`: Morpho market utilization, DefiLlama pool APY or TVL · `evm-event`: a contract event · `public-feed`: an off-chain number |
 | Condition | above / below a threshold; spot, average over a window, or sustained for a window |
 | Payout | fixed, linear (notional × distance from a reference), reported loss; always capped |
 | Cap and term | cover in USD, term in days, scaled to a play-money HBAR reserve on screen |
@@ -58,14 +58,15 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
    - On screen, the borrower's agent asks for cover. The agent reads the loan on-chain at block 65,502,077 and prices the gap (BTC falling 7% inside one hour). It quotes **$33,266 of cover for about $2,000 (6%)**. The buyer pays over x402 and the policy NFT, the template policy and the HCS entries appear.
    - Then the 213 real Chainlink rounds replay on a Base mainnet fork. At 09:39:48 the keeper sells 7.20 cbBTC over two Uniswap v3 pools and takes LTV from 81.16% to 70.00%.
    - **The borrower's measured all-in cost is $12,138** (the agent's 1,882 USDC fee plus pool fees and price impact), against the $33,234 penalty. At 12:55 the loan sits at 74.29%, and an outside liquidator gets "position is healthy".
-2. **The board: 9 requests at once.**
+2. **The board: 10 requests at once.**
    - Written:
      - DAO USDC depeg: $100k, cut to the recipe cap.
      - EUR/USD payroll, composed, $2,500.
      - Morpho utilization stuck at 100% for 6h, composed, $2,500.
      - Lido stETH APY under 2%, composed, $2,500.
-     - ETH under $1,300 in 14 days: quoted at 27.7%, and the buyer walks away.
-   - Refused, with the check named:
+     - ETH under $1,300 in 14 days: quoted at 27.7–28.6%, and the buyer walks away.
+     - Chainlink BTC/USD on Base silent for more than 45 minutes in 30 days, composed. The backtest covers every one of the feed's 255,430 rounds since 2024-04: 2 real stalls (77 and 47.5 minutes) put 60 of 931 windows over the threshold. Quoted $2,500 for about $300 (12–13%), and the buyer walks away on price.
+   - Refused, with the check named, and a counter-offer whose amount code clamps to what that family can take today:
      - startup failing;
      - hot wallet hack;
      - a token launched last month (no history);
@@ -84,8 +85,8 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 
 ## Not built yet
 
-- **Event and off-chain feed triggers have no history fetcher.** `evm-event` (pause, stale oracle, governance change) and `public-feed` recipes are parsed and checked. They are refused at "data to price it". Liquidation is covered through `loan-ltv`.
-- **The Hedera DeFi action.** The plan was the model deciding the reserve split and swapping on SaucerSwap testnet. That needs testnet. Today the agent's on-Hedera actions are premiums, policy deposits and payouts.
+- **Pause and governance events, and off-chain feeds, have no history fetcher.** `evm-event` and `public-feed` recipes are parsed and checked, then refused at "data to price it". These events are too rare to price honestly. Stale oracles are built (`oracle-stale`), and liquidation is covered through `loan-ltv`.
+- **The Hedera DeFi action is prepared, not executed.** In `src/hedera/reserve-swap.ts` the model proposes the share of the free reserve to hold in USDC, and code caps it by live price impact. The swap is SaucerSwap V2 WHBAR/USDC (token 0.0.5449, 0.3%, pool 0.0.9283328: 7,905 WHBAR and 29,120 USDC on 2026-12-03). A read-only dry run on testnet quotes 176 HBAR → 403 USDC. Executing needs the testnet operator.
 - **Buying research over x402 from third-party sellers** is not built. Every source used is free.
 - **Base Sepolia deployment** of `RescueRight` with a test market is not built. The fork shows the real loan instead.
 - **Uniswap v4.** The rescue routes through the two Uniswap v3 cbBTC/USDC pools on Base (fees 0.05% and 0.3%). v4 pools were not evaluated. The vendored `LiquidatorBase` supports v4 hops, but they are not exercised.
@@ -102,7 +103,11 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 
 ## Ranked risks
 
-1. **Hedera prize fit.** Without the SaucerSwap swap, the "DeFi action on Hedera" rests on premium deposits and payouts by contract. That is weaker than a model-decided trade. It needs a testnet account to fix.
+1. **Hedera prize fit.** The model-decided SaucerSwap swap is built and dry-run against live testnet quotes, but has not executed.
+   - The testnet WHBAR/USDC pool is shallow: about 180 HBAR fills within 2%.
+   - Its price (2.34 USDC per HBAR) has nothing to do with the real one.
+   - The execute path (native HBAR as value, gas, USDC association) is unproven until the operator key lands.
+   - Until then, the "DeFi action on Hedera" rests on premium deposits and payouts.
 2. **Everything runs locally today.** There are no HashScan or Basescan links until testnet. Judges see local explorer links.
 3. **Composed products are priced on short histories** (Morpho utilization: the last 2 years; stETH APY: DefiLlama daily since the pool was listed). The 1.5× minimum loading and the $2,500 cap are the answer, and the quote says so.
 4. **Model variance.** The loading varies by ±0.2× between runs on the same request. The floor does not.
