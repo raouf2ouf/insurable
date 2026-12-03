@@ -92,6 +92,11 @@ contract RescueRightTest is Test, DemoSetup {
         h[0] = LiquidatorBase.Hop(LiquidatorBase.Venue.UniV4, d.tUSDC, TICK_SPACING, POOL_FEE, address(0));
     }
 
+    function _sale(uint256 amount) internal view returns (RescueRight.Sale[] memory s) {
+        s = new RescueRight.Sale[](1);
+        s[0] = RescueRight.Sale(amount, _hops());
+    }
+
     /// The keeper's sizing: repay R so the loan lands at `targetBps`, assuming the sale loses `lossBps` to fee and impact.
     function _size(address who, uint256 priceUsd8, uint256 targetBps, uint256 lossBps, uint256 feeBps)
         internal
@@ -118,7 +123,7 @@ contract RescueRightTest is Test, DemoSetup {
         uint256 usdcBefore = TestToken(d.tUSDC).balanceOf(borrower);
 
         vm.prank(r.keeper);
-        uint256 fee = RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        uint256 fee = RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
 
         uint256 afterLtv = RescueRight(payable(d.rescue)).ltvBps(d.market, borrower);
         assertLe(afterLtv, 7200, "ltv after");
@@ -139,7 +144,7 @@ contract RescueRightTest is Test, DemoSetup {
         (uint256 repay, uint256 coll) = _size(borrower, 47_000e8, 7000, 100, 50);
         vm.prank(r.keeper);
         vm.expectRevert(abi.encodeWithSelector(RescueRight.BelowTrigger.selector, 7659, 8000));
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
     }
 
     function test_rescue_needs_a_cover() public {
@@ -147,7 +152,7 @@ contract RescueRightTest is Test, DemoSetup {
         (uint256 repay, uint256 coll) = _size(borrower, 44_000e8, 7000, 100, 50);
         vm.prank(r.keeper);
         vm.expectRevert(RescueRight.NoCover.selector);
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
     }
 
     function test_rescue_is_keeper_only() public {
@@ -156,7 +161,7 @@ contract RescueRightTest is Test, DemoSetup {
         (uint256 repay, uint256 coll) = _size(borrower, 44_000e8, 7000, 100, 50);
         vm.prank(r.outsider);
         vm.expectRevert(LiquidatorBase.Unauthorized.selector);
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
     }
 
     function test_rescue_stops_when_borrower_revokes() public {
@@ -167,7 +172,7 @@ contract RescueRightTest is Test, DemoSetup {
         (uint256 repay, uint256 coll) = _size(borrower, 44_000e8, 7000, 100, 50);
         vm.prank(r.keeper);
         vm.expectRevert(RescueRight.NotAuthorized.selector);
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
     }
 
     function test_rescue_expires() public {
@@ -177,7 +182,7 @@ contract RescueRightTest is Test, DemoSetup {
         (uint256 repay, uint256 coll) = _size(borrower, 44_000e8, 7000, 100, 50);
         vm.prank(r.keeper);
         vm.expectRevert(RescueRight.CoverExpired.selector);
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
     }
 
     function test_rescue_refuses_to_sell_cheap() public {
@@ -191,7 +196,7 @@ contract RescueRightTest is Test, DemoSetup {
         (uint256 repay, uint256 coll) = _size(borrower, 44_000e8, 7000, 100, 50);
         vm.prank(r.keeper);
         vm.expectPartialRevert(RescueRight.SoldTooCheap.selector);
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll));
     }
 
     function test_rescue_cannot_oversell() public {
@@ -201,11 +206,11 @@ contract RescueRightTest is Test, DemoSetup {
         // 10% more collateral than the repayment needs: the loan would end over the cover's ceiling, so the right refuses
         vm.prank(r.keeper);
         vm.expectPartialRevert(RescueRight.StillTooHigh.selector);
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll * 11 / 10, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll * 11 / 10));
         // twice as much: Morpho itself refuses the withdrawal (the position would be unhealthy)
         vm.prank(r.keeper);
         vm.expectRevert(bytes("insufficient collateral"));
-        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, coll * 2, _hops());
+        RescueRight(payable(d.rescue)).deleverage(d.market, borrower, repay, _sale(coll * 2));
     }
 
     function test_bad_cover_terms_rejected() public {

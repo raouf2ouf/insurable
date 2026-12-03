@@ -57,7 +57,14 @@ contract RescueRight is LiquidatorBase {
     address public immutable morpho;
     mapping(bytes32 key => Cover) public covers; // key = keccak256(borrower, market id)
 
+    /// One slice of the collateral sale: `amount` sold through `hops`. A large rescue splits across pools to keep its price.
+    struct Sale {
+        uint256 amount;
+        Hop[] hops;
+    }
+
     address private transient _borrower; // the position being rescued, for the callback and the sweep
+    bool private transient _selling; // between slices, the unsold collateral stays here
     uint256 private transient _fee;
 
     event CoverSet(address indexed borrower, bytes32 indexed marketId, uint64 indexed policyId, Cover cover);
@@ -138,42 +145,63 @@ contract RescueRight is LiquidatorBase {
 
     // ---------------------------------------------------------------- the rescue (keeper)
 
-    /// Repays `repayAssets` of the borrower's debt with the proceeds of `collateralIn` of its collateral, sold through `hops`.
-    /// The keeper sizes both off-chain; this contract only checks the limits above. Returns the agent's fee.
-    function deleverage(MarketParams calldata mp, address borrower, uint256 repayAssets, uint256 collateralIn, Hop[] calldata hops)
+    /// Repays `repayAssets` of the borrower's debt with the proceeds of its collateral, sold in `sales` (one or more slices, each
+    /// through its own route). The keeper sizes everything off-chain; this contract only checks the limits above. Returns the fee.
+    function deleverage(MarketParams calldata mp, address borrower, uint256 repayAssets, Sale[] calldata sales)
         external
         entry
-        returns (uint256)
+        returns (uint256 fee)
     {
-        bytes32 id = marketId(mp);
-        Cover memory c = covers[coverKey(borrower, id)];
-        if (c.expiry == 0) revert NoCover();
-        if (block.timestamp > c.expiry) revert CoverExpired();
-        if (!IMorphoRescue(morpho).isAuthorized(borrower, address(this))) revert NotAuthorized();
-        if (hops.length == 0 || hops[hops.length - 1].tokenOut != mp.loanToken) revert NoRoute();
-
+        (bytes32 id, Cover memory c) = _activeCover(mp, borrower);
         IMorphoRescue(morpho).accrueInterest(mp);
         uint256 before = ltvBps(mp, borrower);
         if (before < c.triggerBps) revert BelowTrigger(before, c.triggerBps);
 
         _borrower = borrower;
-        IMorphoRescue(morpho).repay(mp, repayAssets, 0, borrower, abi.encode(mp, borrower, collateralIn, c, hops));
+        _repay(mp, borrower, repayAssets, abi.encode(mp, borrower, _total(mp.loanToken, sales), c, sales));
 
         uint256 afterLtv = ltvBps(mp, borrower);
         if (afterLtv > c.maxAfterBps || afterLtv >= before) revert StillTooHigh(afterLtv, c.maxAfterBps);
-        uint256 fee = _fee;
-        emit Deleveraged(borrower, id, c.policyId, repayAssets, collateralIn, fee, before, afterLtv);
+        fee = _fee;
+        emit Deleveraged(borrower, id, c.policyId, repayAssets, _total(mp.loanToken, sales), fee, before, afterLtv);
         _profit = fee;
-        return fee;
+    }
+
+    function _repay(MarketParams calldata mp, address borrower, uint256 repayAssets, bytes memory data) private {
+        IMorphoRescue(morpho).repay(mp, repayAssets, 0, borrower, data);
+    }
+
+    function _activeCover(MarketParams calldata mp, address borrower) private view returns (bytes32 id, Cover memory c) {
+        id = marketId(mp);
+        c = covers[coverKey(borrower, id)];
+        if (c.expiry == 0) revert NoCover();
+        if (block.timestamp > c.expiry) revert CoverExpired();
+        if (!IMorphoRescue(morpho).isAuthorized(borrower, address(this))) revert NotAuthorized();
+    }
+
+    /// Every slice must end in the loan token; returns the collateral sold in all.
+    function _total(address loanToken, Sale[] calldata sales) private pure returns (uint256 total) {
+        for (uint256 i; i < sales.length; i++) {
+            Hop[] calldata h = sales[i].hops;
+            if (h.length == 0 || h[h.length - 1].tokenOut != loanToken) revert NoRoute();
+            total += sales[i].amount;
+        }
+        if (total == 0) revert NoRoute();
     }
 
     /// Morpho calls this after booking the repayment and before pulling the loan tokens.
     function onMorphoRepay(uint256 assets, bytes calldata data) external {
         if (msg.sender != morpho || !_inCall) revert Unauthorized();
-        (MarketParams memory mp, address borrower, uint256 collateralIn, Cover memory c, Hop[] memory hops) =
-            abi.decode(data, (MarketParams, address, uint256, Cover, Hop[]));
+        (MarketParams memory mp, address borrower, uint256 collateralIn, Cover memory c, Sale[] memory sales) =
+            abi.decode(data, (MarketParams, address, uint256, Cover, Sale[]));
         IMorphoRescue(morpho).withdrawCollateral(mp, collateralIn, borrower, address(this));
-        uint256 got = _sell(mp.collateralToken, collateralIn, hops);
+        uint256 got;
+        _selling = true;
+        for (uint256 i; i < sales.length; i++) {
+            got += _sell(mp.collateralToken, sales[i].amount, sales[i].hops);
+        }
+        _selling = false;
+        _sweep(mp.collateralToken); // whatever the pools could not fill goes back to the borrower
         _checkPrice(mp.oracle, collateralIn, got, c.maxSlippageBps);
         _fee = _pay(mp.loanToken, borrower, assets, c.feeBps);
     }
@@ -197,6 +225,7 @@ contract RescueRight is LiquidatorBase {
 
     /// Collateral a pool could not fill belongs to the borrower being rescued, never to the owner.
     function _sweep(address token) internal override {
+        if (_selling) return;
         uint256 left = IERC20Min(token).balanceOf(address(this));
         if (left > 0) _transfer(token, _borrower == address(0) ? owner : _borrower, left);
     }
