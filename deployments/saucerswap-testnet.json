@@ -1,0 +1,119 @@
+{
+  "checkedAt": "2026-12-03T21:41:06.481Z",
+  "network": "hedera:testnet",
+  "relay": "https://testnet.hashio.io/api",
+  "mirror": "https://testnet.mirrornode.hedera.com/api/v1",
+  "readOnly": true,
+  "contracts": {
+    "factory": {
+      "id": "0.0.1197038",
+      "evm": "0x00000000000000000000000000000000001243ee"
+    },
+    "router": {
+      "id": "0.0.1414040",
+      "evm": "0x0000000000000000000000000000000000159398"
+    },
+    "quoter": {
+      "id": "0.0.1390002",
+      "evm": "0x00000000000000000000000000000000001535b2"
+    }
+  },
+  "whbar": {
+    "id": "0.0.15058",
+    "symbol": "WHBAR",
+    "name": "Wrapped Hbar",
+    "decimals": 8,
+    "deleted": false,
+    "evm": "0x0000000000000000000000000000000000003ad2"
+  },
+  "pools": [
+    {
+      "pair": "WHBAR/USDC",
+      "token": {
+        "id": "0.0.5449",
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "decimals": 6,
+        "deleted": false
+      },
+      "fee": 3000,
+      "pool": "0x914B98992d7eD602D1f5d9084ECe8160Fc0e741a",
+      "poolId": "0.0.9283328",
+      "liquidity": "120043203390",
+      "tick": 37540,
+      "spot": {
+        "USDC per HBAR": 2.3426249333272127
+      },
+      "held": {
+        "WHBAR": 7904.58635446,
+        "USDC": 29119.898131
+      },
+      "quotes": [
+        {
+          "hbarIn": 10,
+          "out": 23.326318,
+          "impactPct": 0.43
+        },
+        {
+          "hbarIn": 100,
+          "out": 230.856087,
+          "impactPct": 1.45
+        },
+        {
+          "hbarIn": 1000,
+          "out": 2098.053043,
+          "impactPct": 10.44
+        },
+        {
+          "hbarIn": 10000,
+          "out": 10862.278266,
+          "impactPct": 53.63
+        }
+      ]
+    },
+    {
+      "pair": "WHBAR/SAUCE",
+      "token": {
+        "id": "0.0.1183558",
+        "symbol": "SAUCE",
+        "name": "Sauce",
+        "decimals": 6,
+        "deleted": false
+      },
+      "fee": 3000,
+      "pool": "0x37814eDc1ae88cf27c0C346648721FB04e7E0AE7",
+      "poolId": "0.0.2661057",
+      "liquidity": "1223004308391",
+      "tick": -7262,
+      "spot": {
+        "SAUCE per HBAR": 48.3798013958824
+      },
+      "held": {
+        "WHBAR": 33506.54155122,
+        "SAUCE": 1237201.849029
+      },
+      "quotes": [
+        {
+          "hbarIn": 10,
+          "out": 482.073274,
+          "impactPct": 0.36
+        },
+        {
+          "hbarIn": 100,
+          "out": 4796.270334,
+          "impactPct": 0.86
+        },
+        {
+          "hbarIn": 1000,
+          "out": 45584.413178,
+          "impactPct": 5.78
+        },
+        {
+          "hbarIn": 10000,
+          "out": 285287.149516,
+          "impactPct": 41.03
+        }
+      ]
+    }
+  ]
+}
