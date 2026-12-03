@@ -5,6 +5,7 @@
 import { createPublicClient, http, parseAbi, type Hex } from "viem";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { ROOT } from "../config.js";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
@@ -115,4 +116,5 @@ async function main() {
   console.log("wrote deployments/saucerswap-testnet.json");
 }
 
-await main();
+// run only as a script, not when another module imports the constants
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
