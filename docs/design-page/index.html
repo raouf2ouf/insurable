@@ -78,6 +78,7 @@ footer{background:var(--deep)}
 <div class="ask">
 <div><b>Scope change (Raouf, 2026-12-03)</b>From two fixed lines to recipes: any request is composed from shared primitives and mapped onto one reviewed policy template.</div>
 <div><b>Measured</b>The real loan liquidated on 2026-12-03 for $33,234 is rescued on the fork for an all-in cost of $12,138, and an outside liquidator then fails.</div>
+<div><b>Identity (ERC-8004)</b>The underwriter is agent #1 in an ERC-8004 Identity Registry on Hedera's EVM. Buyers' agents rate it in the Reputation Registry only on checkable outcomes: the borrower posts the net saving ($19,094 after premium), and the DAO posts the paid claim. The registry refuses self-ratings. Validation Registry and HCS-14 are not built.</div>
 <div><b>Still missing</b>The SaucerSwap reserve swap is built and dry-run on live testnet quotes but not executed; x402 data purchases. Both need testnet.</div>
 </div>
 </div>
@@ -176,6 +177,7 @@ footer{background:var(--deep)}
 <li><b>Pause and governance events and off-chain feeds have no history.</b> They are parsed and checked, then refused at “data to price it”. Stale Chainlink feeds (<code>oracle-stale</code>) are built and backtested from the feed's own rounds.</li>
 <li><b>Research bought over x402</b> from third-party sellers. Every source in use is free.</li>
 <li><b>Base Sepolia.</b> The rescue runs on the mainnet fork only.</li>
+<li><b>ERC-8004 beyond identity and reputation.</b> No Validation Registry, no <code>readAllFeedback</code>, no HCS-14 id. The registries follow the draft text, not reference contracts.</li>
 <li><b>Uniswap v4.</b> The rescue uses the two Uniswap v3 cbBTC/USDC pools on Base; v4 pools were not evaluated. The vendored hops support v4, but v4 is not exercised.</li>
 </ol>
 </div></section>
