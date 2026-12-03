@@ -58,6 +58,7 @@
   .k-check.fail { color: var(--fail); } .k-check.fail::before { content: "✗ "; }
   .k-model { color: #c9b6ff; } .k-research { color: var(--dim); } .k-backtest { color: #9fd3ff; } .k-price { color: var(--warn); }
   .k-decision { font-weight: 700; } .k-hcs a, .k-bind a, .k-x402 a { color: var(--hedera); }
+  .ev.reputation .x { color: var(--hedera); } .chip.hedera a { color: inherit; }
   .card { margin: 8px 12px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: #101317; }
   .card .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
   .card .row span:first-child { color: var(--dim); }
@@ -117,9 +118,19 @@ async function post(p) { await fetch(p, { method: "POST" }); }
 const linkHtml = (l) => !l ? "" : l.startsWith("fork:") ? `<span title="${esc(l.slice(5))}">tx ${esc(l.slice(5, 15))}… (fork)</span>` : `<a href="${esc(l)}" target="_blank">explorer ↗</a>`;
 
 // ---------------------------------------------------------------- state
+// ERC-8004: the agent's on-chain identity and what buyers have recorded about it in the Reputation Registry
+function identityChip(i) {
+  if (!i) return "";
+  const t = i.reputation?.tags || {};
+  const parts = [];
+  if (t["claim-paid"]) parts.push(`${t["claim-paid"].count} claim paid`);
+  if (t["net-saving-usd"]) parts.push(`saved a borrower ${usd(t["net-saving-usd"].mean)}`);
+  const rep = parts.length ? parts.join(" · ") : "no feedback yet";
+  return `<span class="chip hedera" title="${esc(i.agentRegistry)}"><a href="${esc(i.links.identity)}" target="_blank">ERC-8004 agent #${i.agentId}</a> · <a href="${esc(i.links.reputation)}" target="_blank">${esc(rep)}</a></span>`;
+}
 async function loadState() {
   const s = await (await fetch("/api/state")).json();
-  $("meta").innerHTML = `<span class="chip hedera">Hedera ${s.network === "local" ? "local node" : "testnet"}</span><span class="chip base">Base ${s.network === "local" ? "mainnet fork" : "Sepolia"}</span><span>reserve ${s.reserve.hbar.toFixed(0)} HBAR</span><span>model ${esc(s.model)}</span>`;
+  $("meta").innerHTML = `<span class="chip hedera">Hedera ${s.network === "local" ? "local node" : "testnet"}</span><span class="chip base">Base ${s.network === "local" ? "mainnet fork" : "Sepolia"}</span><span>reserve ${s.reserve.hbar.toFixed(0)} HBAR</span><span>model ${esc(s.model)}</span>${identityChip(s.identity)}`;
   $("topic").innerHTML = `<a href="${esc(s.hedera.topicLink)}" target="_blank">${esc(s.hedera.topic)}</a>`;
   $("scale").textContent = `Play money: $1 of cover is reserved as ${s.moneyScale} USD of HBAR. Prices, history and loans are real.`;
   $("limits").innerHTML = `<h2 style="margin-top:12px">Limits (code, not the model)</h2>
@@ -256,6 +267,7 @@ function onHcs(e) {
     : d.t === "rescued" ? `loan rescued ${d.ltvBefore}% → ${d.ltvAfter}% · all-in cost ${usd(d.costUsd ?? 0)} (fee ${d.feeUsdc} USDC) · Base fork tx ${String(d.tx).slice(0, 10)}…`
     : d.t === "settled" ? `policy #${d.serial} ${d.how} (clean) → track record +1`
     : d.t === "premium" ? `policy #${d.serial} premium ${(d.tinybars / 1e8).toFixed(4)} HBAR settled over x402`
+    : d.t === "feedback" ? `${d.from} rated agent #${d.agentId} in the ERC-8004 Reputation Registry: ${d.tag1} = ${d.tag1 === "net-saving-usd" ? usd(d.value) : d.value}`
     : JSON.stringify(d).slice(0, 120);
   div.innerHTML = `<span class="n">${esc(e.title.split(":")[0])}</span> <b>${esc(d.t)}</b> ${linkHtml(e.link)}<div class="d">${esc(brief)}</div>`;
   l.prepend(div);
@@ -268,6 +280,7 @@ es.onopen = () => { if (opened) location.reload(); opened = true; };
 es.onmessage = (m) => {
   const e = JSON.parse(m.data);
   if (e.kind === "hcs") onHcs(e);
+  if (e.kind === "reputation") loadState();
   if (e.lane === "keeper") onKeeper(e);
   else if (e.lane !== "book" && e.lane !== "server" && e.kind !== "hcs") onLaneEvent(e);
   if (e.lane === "server" || e.lane === "book") onKeeper({ ...e, kind: e.kind === "error" ? "error" : "info" });
