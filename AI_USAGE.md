@@ -33,11 +33,11 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 |---|---|
 | `src/config.ts`, `src/bus.ts` | Written by Claude Code |
 | `src/model/*` | Written by Claude Code (claude CLI and API backends, structured output) |
-| `src/data/series.ts`, `src/data/sources.ts` | Written by Claude Code |
+| `src/data/series.ts`, `src/data/sources.ts`, `src/data/chainlink.ts` | Written by Claude Code. The Chainlink staleness history reads every real round of the feed; nothing is generated. |
 | `src/engine/recipe.ts`, `checks.ts`, `backtest.ts`, `pricing.ts`, `capacity.ts` | Written by Claude Code. The checks and pricing rules follow Raouf's research notes and the scope change he confirmed. |
 | `src/underwriter/prompts.ts` | Written by Claude Code (the model's instructions) |
 | `src/underwriter/pipeline.ts`, `loan.ts`, `bind.ts`, `book.ts` | Written by Claude Code |
-| `src/hedera/*` | Written by Claude Code |
+| `src/hedera/*` | Written by Claude Code. `saucerswap-check.ts` is the read-only testnet pre-flight. `reserve-swap.ts` is the reserve swap: the model proposes the share, code bounds it. Contract IDs come from SaucerSwap's docs. |
 | `src/evm/chains.ts` | Written by Claude Code |
 | `src/x402/index.ts` | Written by Claude Code on the official `@x402/core` and `@x402/hedera` packages |
 | `src/keeper/fetch-rounds.ts`, `fork.ts`, `keeper.ts` | Written by Claude Code |
@@ -50,6 +50,7 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 |---|---|
 | `data/replay/btc-usd-base-2026-12-03.json` | Fetched by a script (`src/keeper/fetch-rounds.ts`) from the Chainlink BTC/USD feed on Base. Real data, not generated. |
 | `deployments/hedera-local.json` | Written by `src/hedera/setup.ts` against the local node |
+| `deployments/saucerswap-testnet.json` | Written by `src/hedera/saucerswap-check.ts` from live testnet reads (mirror node, `eth_call`) |
 | `package.json`, `package-lock.json`, `tsconfig.json`, `.gitignore`, `.gitmodules` | Written by Claude Code and npm |
 
 ## Docs
