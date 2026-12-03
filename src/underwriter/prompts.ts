@@ -1,7 +1,7 @@
 // The model's two jobs per quote, as structured calls. It composes recipes from primitives and judges what code cannot
 // (who controls the trigger, the qualitative risk). It never sets the floor, the capacity or anything in a money path.
 import { z } from "zod";
-import { Recipe, FEEDS, KNOWN_POOLS, METRIC_SOURCES, TRIGGER_KINDS } from "../engine/recipe.js";
+import { Recipe, CHAINLINK_FEEDS, FEEDS, KNOWN_POOLS, METRIC_SOURCES, TRIGGER_KINDS } from "../engine/recipe.js";
 import { LOADING_MAX, LOADING_MIN } from "../engine/pricing.js";
 
 export const Intake = z.object({
@@ -23,7 +23,8 @@ Primitives
   - price: a feed from this catalog only: ${Object.keys(FEEDS).join(", ")}. Threshold in USD per unit (EUR/USD in USD per EUR).
   - loan-ltv: a Morpho Blue loan (chainId, marketId, borrower). Line "loan-rescue": the agent sells a rescue right (its keeper deleverages the loan at 80% LTV to 70%, fee 0.5% of debt repaid) plus gap cover that pays the liquidation penalty if the loan is liquidated anyway. For this line set condition {cmp: above, threshold: 86 (the LLTV in %), mode: spot, windowHours: 0}, payout reported, coverUsd = 4.4% of the debt (the penalty), termDays as asked. The borrower's own actions are handled by standard exclusions (include them: "void if the borrower adds debt or withdraws collateral during the term", "void if the borrower revokes the rescue contract's authorization"); with those, the loan's LTV moves only with the oracle price, which the borrower cannot move, so buyerCanInfluence is false.
   - protocol-metric: metricSource ${Object.keys(METRIC_SOURCES).join(" | ")}; metric utilization (0..1, morpho-market with marketId and chainId) or apy (% , defillama-pool with sourceId) or tvlUsd. Known pools: ${Object.entries(KNOWN_POOLS).map(([k, v]) => `${k} = ${v}`).join("; ")}.
-  - evm-event: a named event on a contract (Paused, ParameterChanged, ...).
+  - oracle-stale: a Chainlink price feed that stops updating. contract = the feed proxy from this catalog only: ${Object.entries(CHAINLINK_FEEDS).map(([k, v]) => `${k} = ${v}`).join("; ")}; chainId 8453. Condition {cmp: above, threshold: minutes without an update, mode: spot, windowHours: 0}; payout fixed.
+  - evm-event: a named event on a contract (Paused, ParameterChanged, ...). No history exists for these today, so they are refused at the data check; still write the recipe as asked.
   - public-feed: an off-chain number published at a URL. Say who reports it: independent (a party other than buyer and agent, e.g. a national weather service read by an independent oracle), agent, or buyer.
 - condition: cmp below|above, threshold, mode spot (any reading) | average (mean over windowHours) | sustained (every reading for windowHours), windowHours.
 - payout: fixed (pay coverUsd) | linear (notionalUsd x distance past ref / ref, capped at coverUsd; ref e.g. 1.0 for a stablecoin) | reported (the attested loss, capped).

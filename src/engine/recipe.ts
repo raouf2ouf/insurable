@@ -5,7 +5,14 @@ import { createHash } from "node:crypto";
 
 // ---------------------------------------------------------------- primitives
 
-export const TRIGGER_KINDS = ["price", "loan-ltv", "evm-event", "protocol-metric", "public-feed"] as const;
+export const TRIGGER_KINDS = ["price", "loan-ltv", "oracle-stale", "evm-event", "protocol-metric", "public-feed"] as const;
+
+/** Chainlink feed proxies on Base whose staleness the agent can backtest (every round since the feed's first phase). Checked on-chain 2026-12-03. */
+export const CHAINLINK_FEEDS: Record<string, `0x${string}`> = {
+  "BTC/USD (Base)": "0x64c911996D3c6aC71f9b455B1E8E7266BcbD848F",
+  "ETH/USD (Base)": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+  "USDC/USD (Base)": "0x7e860098F58bBFC8648a4311b374B1D669a2bc6B",
+};
 
 /** Price feeds the agent can both backtest and settle (Pyth on Hedera verifies the readings on-chain). */
 export const FEEDS: Record<string, { pythId: `0x${string}`; history: { source: "binance"; symbol: string } | { source: "ecb"; base: string; quote: string }; note?: string }> = {
@@ -37,7 +44,7 @@ export const Recipe = z.object({
     chainId: z.number().nullable(),
     marketId: z.string().nullable().describe("loan-ltv / morpho-market: the Morpho market id"),
     borrower: z.string().nullable().describe("loan-ltv: the borrower address"),
-    contract: z.string().nullable().describe("evm-event: the contract address"),
+    contract: z.string().nullable().describe("evm-event: the contract address; oracle-stale: the Chainlink feed proxy (a value of the CHAINLINK_FEEDS catalog)"),
     event: z.string().nullable().describe("evm-event: the event, e.g. 'Paused'"),
     metric: z.enum(["utilization", "apy", "tvlUsd"]).nullable(),
     metricSource: z.enum(["morpho-market", "defillama-pool"]).nullable(),
@@ -48,7 +55,7 @@ export const Recipe = z.object({
   }),
   condition: z.object({
     cmp: z.enum(["below", "above"]),
-    threshold: z.number().describe("in the feed's units: price in USD, utilization 0..1, APY in %, LTV in %"),
+    threshold: z.number().describe("in the feed's units: price in USD, utilization 0..1, APY in %, LTV in %, oracle-stale: minutes without an update"),
     mode: z.enum(["spot", "average", "sustained"]).describe("spot: any reading; average: mean over the window; sustained: every reading over the window"),
     windowHours: z.number(),
   }),
@@ -69,6 +76,8 @@ export function recipeId(r: Recipe): `0x${string}` {
   const shape = {
     kind: t.kind, feed: t.feed, metric: t.metric, metricSource: t.metricSource, sourceId: t.sourceId, marketId: t.kind === "protocol-metric" ? t.marketId : null,
     event: t.event, url: t.url, cmp: r.condition.cmp, mode: r.condition.mode, windowHours: r.condition.windowHours, payout: r.payout.kind,
+    // undefined for other kinds, so JSON.stringify drops it and their ids stay the same
+    contract: t.kind === "oracle-stale" ? t.contract?.toLowerCase() : undefined,
   };
   return `0x${createHash("sha256").update(JSON.stringify(shape)).digest("hex")}`;
 }

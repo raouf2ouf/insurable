@@ -1,6 +1,6 @@
 // The refusal checks. Each says who decided it: code alone, or the model's judgement enforced by code.
 import type { Recipe } from "./recipe.js";
-import { FEEDS, METRIC_SOURCES } from "./recipe.js";
+import { CHAINLINK_FEEDS, FEEDS, METRIC_SOURCES } from "./recipe.js";
 
 export type CheckName =
   | "measurable trigger" | "buyer does not control it" | "data to price it" | "loss can be valued" | "independent reading" | "capacity"
@@ -31,12 +31,15 @@ export function measurable(r: Recipe | null): Check {
     (t.kind === "price" && !!t.feed && t.feed in FEEDS) ||
     (t.kind === "loan-ltv" && !!t.marketId && !!t.borrower) ||
     (t.kind === "protocol-metric" && !!t.metricSource && t.metricSource in METRIC_SOURCES && !!(t.sourceId ?? t.marketId)) ||
+    (t.kind === "oracle-stale" && !!t.contract && Object.values(CHAINLINK_FEEDS).some((a) => a.toLowerCase() === t.contract!.toLowerCase())) ||
     (t.kind === "evm-event" && !!t.contract && !!t.event) ||
     (t.kind === "public-feed" && !!t.url);
   if (ok) return { name, pass: true, why: describeTrigger(r), by: "code" };
   const why = t.kind === "price"
     ? `no settlement feed for ${t.feed ?? "this asset"} (catalog: ${Object.keys(FEEDS).join(", ")})`
-    : `the ${t.kind} trigger is missing its source`;
+    : t.kind === "oracle-stale"
+      ? `no round history for that feed (catalog: ${Object.keys(CHAINLINK_FEEDS).join(", ")})`
+      : `the ${t.kind} trigger is missing its source`;
   return { name, pass: false, why, by: "code" };
 }
 
@@ -73,6 +76,7 @@ export function independentReading(r: Recipe | null): Check {
     case "price":
       return { name, pass: true, why: "Pyth-signed prices, verified by the policy contract itself", by: "code" };
     case "loan-ltv":
+    case "oracle-stale":
     case "evm-event":
     case "protocol-metric":
       return { name, pass: true, why: "public on-chain state: the keeper attests and logs the block and transaction; anyone can recheck", by: "code" };
@@ -93,6 +97,7 @@ export function describeTrigger(r: Recipe): string {
   if (t.kind === "price") what = `Pyth ${t.feed}`;
   else if (t.kind === "loan-ltv") what = `Morpho loan ${t.borrower?.slice(0, 8)}… LTV (%)`;
   else if (t.kind === "protocol-metric") what = `${t.metric} of ${t.metricSource} ${(t.sourceId ?? t.marketId ?? "").slice(0, 10)}…`;
+  else if (t.kind === "oracle-stale") what = `minutes since ${Object.entries(CHAINLINK_FEEDS).find(([, a]) => a.toLowerCase() === t.contract?.toLowerCase())?.[0] ?? t.contract} last updated (Chainlink)`;
   else if (t.kind === "evm-event") what = `${t.event} on ${t.contract?.slice(0, 10)}…`;
   else what = `${t.url}`;
   return `${what}, ${win}, ${c.cmp} ${c.threshold}`;
