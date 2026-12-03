@@ -221,27 +221,24 @@ async function coverableNow() {
 export function clampCounter(c: CounterOffer, maxCoverUsd: Record<string, number>): CounterOffer {
   const limit = c.alternativeFamily && c.alternativeFamily in maxCoverUsd ? maxCoverUsd[c.alternativeFamily] : COMPOSED_SEED_CAP_USD;
   const asked = c.alternativeCoverUsd;
-  const amount = asked && asked > 0 ? Math.min(asked, limit) : limit;
-  if (c.alternative && amount <= 0) {
-    // the alternative exists in principle, but the book is full for it today: say so instead of offering nothing
-    return { ...c, reply: `${c.reply.replaceAll("{cover}", "it")} The book has no room for that cover today.`, alternative: null, alternativeCoverUsd: null, ...(asked ? { clampedFromUsd: asked } : {}) };
-  }
-  const fill = (s: string | null) => {
-    if (!s) return s;
-    let out = s.replaceAll("{cover}", usd(amount));
-    // a model that writes an amount anyway: any "$5M" / "$250k" / "$2 million" above the limit is replaced by the limit
-    out = out.replace(/\$\s?([\d.,]+)\s?(k|K|m|M|million|thousand)\b/g, (m, n: string, u: string) => {
+  const amount = Math.max(0, asked && asked > 0 ? Math.min(asked, limit) : limit);
+  const full = !!c.alternative && amount <= 0; // the alternative exists in principle, but the book has no room for it today
+  const put = full ? "that cover" : usd(amount);
+  const scrub = (s: string) => {
+    let out = s.replaceAll("{cover}", put);
+    // the asked amount written out in full ("$5,000,000", "$5000000"), when code cut it; thresholds keep their own figures
+    if (asked && asked > amount) for (const f of [usd(asked), `$${Math.round(asked)}`]) out = out.replaceAll(f, put);
+    // any "$5M" / "$250k" / "$2 million" above what can be written
+    return out.replace(/\$\s?([\d.,]+)\s?(k|K|m|M|million|thousand)\b/g, (m, n: string, u: string) => {
       const v = Number(n.replace(/,/g, "")) * (/^(m|M|million)$/.test(u) ? 1e6 : 1e3);
-      return v > amount ? usd(amount) : m;
+      return v > amount ? put : m;
     });
-    return out;
   };
-  const alternative = c.alternative && !c.alternative.includes("{cover}") && !/\$\s?[\d.,]+\s?(k|K|m|M|million|thousand)\b/.test(c.alternative)
-    ? `${c.alternative} (up to ${usd(amount)})` : c.alternative;
-  return {
-    ...c, reply: fill(c.reply)!, alternative: c.alternative ? fill(alternative) : null, alternativeCoverUsd: c.alternative ? amount : null,
-    ...(asked && asked > amount ? { clampedFromUsd: asked } : {}),
-  };
+  const clamped = asked && asked > amount ? { clampedFromUsd: asked } : {};
+  if (full) return { ...c, reply: `${scrub(c.reply)} The book has no room for that cover today.`, alternative: null, alternativeCoverUsd: null, ...clamped };
+  let alternative = c.alternative ? scrub(c.alternative) : null;
+  if (alternative && !alternative.includes(usd(amount))) alternative = `${alternative} (up to ${usd(amount)})`;
+  return { ...c, reply: scrub(c.reply), alternative, alternativeCoverUsd: alternative ? amount : null, ...clamped };
 }
 
 export function family(r: Recipe): string {
