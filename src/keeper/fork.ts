@@ -156,6 +156,13 @@ async function position() {
   return { debt, coll, price };
 }
 
+/** The borrower's equity in USDC units at the oracle price: collateral in Morpho plus cbBTC in the wallet (sweeps land there), minus debt. */
+export async function borrowerEquity(): Promise<bigint> {
+  const { debt, coll, price } = await position();
+  const wallet = await forkPub().readContract({ address: CBBTC, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [LOAN_BORROWER] });
+  return ((coll + wallet) * price) / 10n ** 36n - debt;
+}
+
 const QUOTER_ABI = parseAbi([
   "function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, uint24 fee, uint160 sqrtPriceLimitX96) params) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)",
 ]);

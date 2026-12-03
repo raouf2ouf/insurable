@@ -3,7 +3,7 @@ import { encodeFunctionData, parseAbi, type Hex } from "viem";
 import { publish } from "../bus.js";
 import { config } from "../config.js";
 import { RESCUE } from "../underwriter/loan.js";
-import { authorizeAsBorrower, executeRescue, loadRounds, loanPosition, ltvBps, planRescue, pushRound, setCover, setupLoanDemo, startFork, tryOutsideLiquidation, type LoanDemo } from "./fork.js";
+import { authorizeAsBorrower, borrowerEquity, executeRescue, loadRounds, loanPosition, ltvBps, planRescue, pushRound, setCover, setupLoanDemo, startFork, tryOutsideLiquidation, type LoanDemo } from "./fork.js";
 import { hcs, hederaEvmLink, short } from "../underwriter/bind.js";
 import { binance } from "../data/sources.js";
 import { artifact, hederaClients } from "../evm/chains.js";
@@ -57,10 +57,17 @@ export async function replayLoan(serial: number, paceMs = 120): Promise<void> {
         publish({ lane, kind: "keeper", chain: "base-fork", title: `${time(r.updatedAt)} UTC: LTV ${ltv.toFixed(2)}% crossed ${RESCUE.triggerLtv}%. Sizing the rescue from live Uniswap quotes` });
         const plan = await planRescue();
         publish({ lane, kind: "keeper", chain: "base-fork", title: `plan: repay ${(Number(plan.repay) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC by selling ${(Number(plan.sell) / 1e8).toFixed(4)} cbBTC, 60/40 over the Uniswap v3 0.05% and 0.3% pools (quoted cost ${(plan.lossBps / 100).toFixed(2)}%)` });
+        const eq0 = await borrowerEquity();
         const res = await executeRescue(d.rescue, plan);
         const ms = Date.now() - t0;
-        publish({ lane, kind: "rescue", chain: "base-fork", title: `RESCUED in ${(ms / 1000).toFixed(1)}s: LTV ${ltv.toFixed(2)}% → ${(res.ltvAfter / 100).toFixed(2)}%, agent fee ${(Number(res.fee) / 1e6).toFixed(0)} USDC`, detail: { tx: res.hash }, link: forkLink(res.hash) });
-        await hcs(lane, { t: "rescued", serial, chain: "base-fork", block: Number((await (await import("./fork.js")).forkPub().getBlockNumber())), tx: res.hash, ltvBefore: ltv, ltvAfter: res.ltvAfter / 100, repaidUsdc: Math.round(Number(plan.repay) / 1e6), feeUsdc: Math.round(Number(res.fee) / 1e6), at: time(r.updatedAt) });
+        // measured, not quoted: what the borrower lost across the rescue at the same oracle price (agent fee + pool fees + price impact)
+        const costUsd = Math.round(Number(eq0 - (await borrowerEquity())) / 1e6);
+        publish({
+          lane, kind: "rescue", chain: "base-fork",
+          title: `RESCUED in ${(ms / 1000).toFixed(1)}s: LTV ${ltv.toFixed(2)}% → ${(res.ltvAfter / 100).toFixed(2)}%. Borrower's all-in cost $${costUsd.toLocaleString("en-US")} (agent fee ${(Number(res.fee) / 1e6).toFixed(0)} USDC + pool fees and impact)`,
+          detail: { tx: res.hash, costUsd, feeUsdc: Number(res.fee) / 1e6 }, link: forkLink(res.hash),
+        });
+        await hcs(lane, { t: "rescued", serial, chain: "base-fork", block: Number((await (await import("./fork.js")).forkPub().getBlockNumber())), tx: res.hash, ltvBefore: ltv, ltvAfter: res.ltvAfter / 100, repaidUsdc: Math.round(Number(plan.repay) / 1e6), feeUsdc: Math.round(Number(res.fee) / 1e6), costUsd, at: time(r.updatedAt) });
         rescued = true;
         await new Promise((x) => setTimeout(x, 1500));
       }

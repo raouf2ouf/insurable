@@ -73,7 +73,7 @@ export async function underwrite(buyer: string, request: string, context: Record
   d.line = it.line;
   d.recipe = it.recipe;
   d.basisRisk = it.basisRisk;
-  step("model", it.recipe ? `composed recipe: ${it.recipe.title}` : "no recipe fits", { ...it, ms: intake.ms });
+  step("model", it.recipe ? `recipe from primitives: ${it.recipe.title}` : "no recipe fits", { ...it, ms: intake.ms });
 
   const r = it.recipe;
   if (r) {
