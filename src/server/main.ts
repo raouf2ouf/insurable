@@ -18,6 +18,7 @@ import { agentRegistry, identityLinks, registrationFile, reputation } from "../i
 
 const decisions = new Map<string, Decision>();
 const bound = new Set<string>();
+const pinned = new Map<string, bigint>(); // quote id -> premium in tinybars, set at its first 402
 
 // One agent account signs every bind: run them one at a time (nonces, capacity reads).
 let queue: Promise<unknown> = Promise.resolve();
@@ -97,7 +98,9 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && m) {
       const d = decisions.get(m[1]);
       if (!d || d.verdict !== "quote") return json(res, 404, { error: "no such quote" });
-      const tinybars = await premiumTinybars(d);
+      // the HBAR amount is fixed at the first 402: the buyer signs exactly these requirements, and a facilitator rejects any change
+      const tinybars = pinned.get(d.id) ?? (await premiumTinybars(d));
+      pinned.set(d.id, tinybars);
       const r = await requirements(tinybars, `premium for policy quote ${d.id}: ${d.recipe!.title}`);
       const g = await gate(req.headers["payment-signature"] as string | undefined ?? req.headers["x-payment"] as string | undefined, r, url.toString());
       if (!g.verified) {
