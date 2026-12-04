@@ -153,3 +153,4 @@ async function main() {
 }
 
 await main();
+process.exit(0); // the HCS client in bind.ts keeps the event loop alive
