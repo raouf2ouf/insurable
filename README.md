@@ -1,6 +1,8 @@
-# Underwriter
+# Insurable
 
-**An AI underwriter: tell it what you are afraid of losing, and it either writes cover with a trigger, a price and a limit, or refuses and names the check that failed.**
+**Insurable: tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not.**
+
+An AI underwriter agent: when the answer is yes, it writes the cover itself, with a trigger anyone can read, a price and a limit; when it is no, it names the check that failed.
 
 ### The measured result
 
@@ -15,9 +17,9 @@ A real Morpho Blue loan on Base (17.3 cbBTC against 758k USDC) was **liquidated 
 | Real | Simulated |
 |---|---|
 | The loan, Morpho, the Uniswap pools, the Chainlink rounds (on the fork) | Base is an anvil **fork** of mainnet; nothing is sent to mainnet |
-| Every model decision and its reason; all market data and history, with receipts | Hedera is a **local node**; testnet is one `NETWORK=testnet` away and waits on an account |
-| x402 payments (official client and facilitator), HTS policy NFTs, policy contracts, payouts, the HCS log, ERC-8004 identity and feedback | Pyth readings come from a MockPyth with Pyth's interface. The depeg claim replays the 2023 SVB-weekend prices. |
-| | The buyers are our own agents; money is scaled ($1 of cover reserves $0.0001 of HBAR) |
+| Every model decision and its reason; all market data and history, with receipts | `npm run demo` runs the same flow on a **local** Hedera node, so anyone can rerun it without an account |
+| On **Hedera testnet** (2026-12-04, [links](#on-hedera-testnet)): x402 premiums settled by Blocky402, HTS policy NFTs, policy contracts, the depeg payout, the HCS log, ERC-8004 identity and feedback, the SaucerSwap reserve swap | Pyth readings come from a MockPyth with Pyth's interface. The depeg claim replays the 2023 SVB-weekend prices. |
+| | The buyers are our own agents; money is scaled ($1 of cover reserves $0.0001 of HBAR on the local node, $0.00005 on testnet) |
 
 ### Run it: one command
 
@@ -27,6 +29,25 @@ npm run demo          # Hedera local node + setup + contracts + server; open htt
 ```
 
 Needs Docker, Node 22, Foundry, and the `claude` CLI logged in. Then click the four buttons in order. [DEMO.md](DEMO.md) is the script; Ctrl-C stops everything.
+
+### On Hedera testnet
+
+The full flow ran on Hedera testnet on 2026-12-04, with the Base side on the mainnet fork as above:
+
+| Step | On HashScan |
+|---|---|
+| Agent account (reserve, premiums in, policy writes) | [0.0.11730121](https://hashscan.io/testnet/account/0.0.11730121) |
+| Decision log: every quote, refusal, bind, rescue, payout, feedback and the swap | [topic 0.0.11730126](https://hashscan.io/testnet/topic/0.0.11730126) |
+| Policy NFTs | [token 0.0.11730127](https://hashscan.io/testnet/token/0.0.11730127) |
+| Loan cover: premium paid over x402 (Blocky402 as facilitator) | [premium](https://hashscan.io/testnet/transaction/0.0.7162784-1796396571-724924525), [policy written](https://hashscan.io/testnet/transaction/0x4c317057f3574e570ae1e59896ceaaf3ce80de18bacf13bad814c0fca878729b), [NFT to the buyer](https://hashscan.io/testnet/transaction/0.0.11730121-1796396585-425965495) |
+| Borrower's ERC-8004 feedback after the rescue (net saving $18,913) | [feedback](https://hashscan.io/testnet/transaction/0x18e39532f469ef9be4087c0767dcf8434e6b840c38669b0835c0862a0dcd0e53) |
+| DAO depeg cover ($100k, 104.54 HBAR held), then the claim paid by the policy contract | [premium](https://hashscan.io/testnet/transaction/0.0.7162784-1796396684-018185388), [policy written](https://hashscan.io/testnet/transaction/0xe2ba9d2b837a68e19c963cd0dcd7e28d7a13130ef30f39e9b88666eeee228e99), [**paid**](https://hashscan.io/testnet/transaction/0xae9efac26839e092755f66b564f583ff1fea6fd8604adceb4218343c946f0527), [feedback 100/100](https://hashscan.io/testnet/transaction/0x26afb7f252a1222352843a6bc07c381b539d5877be51045e65665be613180540) |
+| ERC-8004 registries (agent #1) | [identity](https://hashscan.io/testnet/contract/0x87bad02c95e2d0f2e5e88199d24ae1232093cd4c), [reputation](https://hashscan.io/testnet/contract/0x93b05e4f10cdb1f6968f00fcdc1d2d1f3c6ecdf5) |
+| Reserve swap on SaucerSwap V2: 97 HBAR → 199.05 USDC | [swap](https://hashscan.io/testnet/transaction/0.0.11730121-1796396864-318948718) |
+
+The testnet deployment was made before the project was named, so the HTS token reads "Underwriter Policy", the topic memo "underwriter: decision log" and the on-chain ERC-8004 registration "Underwriter". Ids are in [`deployments/hedera-testnet.json`](deployments/hedera-testnet.json).
+
+To run it on testnet yourself: put `HEDERA_OPERATOR_ID` and `HEDERA_OPERATOR_KEY` in `.env`, then `NETWORK=testnet npm run setup` (it creates the agent, keeper and buyer accounts, about 720 HBAR) and `NETWORK=testnet npm run server`.
 
 > Unaudited. Do not use with real money. Built for ETHGlobal Agentic Markets (2026-12). Hedera carries the money and the decisions; Uniswap v3 does the rescue ([where](#uniswap-where-it-is-used)).
 
@@ -144,16 +165,16 @@ The console has four buttons: the loan request, the crash replay, the board of t
 | `BASE_RPC_URL` | Base archive RPC for the fork and the fork test |
 | `MODEL_BACKEND`, `MODEL` | `cli` (default, the `claude` CLI) or `api`; default model `claude-opus-5-5` |
 | `ANTHROPIC_API_KEY_UNDERWRITER` | Switches the backend to the API |
-| `MONEY_SCALE` | Play-money scale from USD cover to HBAR reserved (default 0.0001) |
+| `MONEY_SCALE` | Play-money scale from USD cover to HBAR reserved (default 0.0001 local, 0.00005 testnet) |
 
 ## Real vs simulated
 
 | Real | Simulated or local |
 |---|---|
-| Model decisions and reasons; all market data and history, with receipts | Hedera runs on a local node (testnet behind `NETWORK=testnet`, with Blocky402 as facilitator) |
+| Model decisions and reasons; all market data and history, with receipts | `npm run demo` uses a local Hedera node; the same flow ran on Hedera testnet with Blocky402 as facilitator ([links](#on-hedera-testnet)) |
 | x402 with the official client and facilitator; HCS, HTS, contracts, payouts | Base runs on an anvil fork of mainnet. The loan, Morpho, the Uniswap pools and the Chainlink rounds are all real. |
 | The rescue on real Uniswap liquidity (on the fork) | Pyth readings come from MockPyth, because Hermes needs an API key. The depeg claim replays 2023-03-11 prices. |
-| | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR). |
+| | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR locally, $0.00005 on testnet). |
 
 ## Agent identity and reputation (ERC-8004)
 
@@ -184,7 +205,7 @@ Not built: `readAllFeedback`, the Validation Registry, and an HCS-14 universal a
 
 The agent decides how much of its free HBAR reserve to hold in USDC and swaps it on SaucerSwap V2 (`src/hedera/reserve-swap.ts`).
 - The model proposes the share and gives its reason.
-- Code caps the share at 50%. It also caps the size at what the live quote fills within 2% of the pool's price.
+- Code caps the share at 50%, and one swap at 180 HBAR. It also caps the size at what the live quote fills within 2% of the pool's price.
 - Code sets the minimum output at 0.5% under the quote.
 - The swap goes through `multicall(exactInput, refundETH)` on the V2 router, with HBAR as value, and is logged on HCS.
 
@@ -200,11 +221,10 @@ Pools found on 2026-12-03:
 - Circle's testnet USDC (0.0.429274) has no V2 pool with WHBAR.
 - Two other recent "USDC" tokens have empty pools. Tokens are pinned by id, never chosen by name.
 
-`npm run reserve:swap` is a dry run: quotes, the model's decision and the calldata. Adding `--execute` with `NETWORK=testnet` sends the swap. That path has not run yet, because it needs the testnet agent account.
+`npm run reserve:swap` is a dry run: quotes, the model's decision and the calldata. Adding `--execute` with `NETWORK=testnet` sends the swap. It ran once on 2026-12-04: the model chose 25% of the 389 HBAR free reserve, citing HBAR's 57% annualized volatility; 97 HBAR went in and 199.05 USDC came out (minimum 198.05) at 0.61% impact ([HashScan](https://hashscan.io/testnet/transaction/0.0.11730121-1796396864-318948718), logged as HCS #27).
 
 ## Not built yet
 
-- The reserve swap has not executed: it waits on a testnet account.
 - No x402 purchases of third-party data. All sources are free.
 - No history for `evm-event` (pause, governance) and `public-feed` triggers. They are refused at "data to price it". Chainlink staleness (`oracle-stale`) is built, backtested on every round of the feed since 2024.
 - No Base Sepolia deployment; the fork shows the real case.

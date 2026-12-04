@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Underwriter Agent Design</title>
+<title>Insurable: design</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
@@ -72,14 +72,14 @@ footer{background:var(--deep)}
 
 <header class="band">
 <div class="in">
-<h1>An underwriter agent that composes cover from reviewed parts, and refuses with the failed check named</h1>
+<h1>Insurable: an underwriter agent that composes cover from reviewed parts, and refuses with the failed check named</h1>
 <p class="pitch">“Tell the agent what you are afraid of losing: it researches the risk, then writes cover with a trigger, a price and a limit, or refuses and says which check failed.”</p>
 <p class="lede">Design as built, 2026-12-03 night. The model reads the request, picks the loading and writes refusals. Code runs the checks, backtests, sets the floor, enforces capacity, rescues and pays. Everything below runs end to end on a local Hedera node and a Base mainnet fork. Testnet waits on accounts.</p>
 <div class="ask">
 <div><b>Scope change (Raouf, 2026-12-03)</b>From two fixed lines to recipes: any request is composed from shared primitives and mapped onto one reviewed policy template.</div>
 <div><b>Measured</b>The real loan liquidated on 2026-12-03 for $33,234 is rescued on the fork for an all-in cost of $12,138, and an outside liquidator then fails.</div>
 <div><b>Identity (ERC-8004)</b>The underwriter is agent #1 in an ERC-8004 Identity Registry on Hedera's EVM. Buyers' agents rate it in the Reputation Registry only on checkable outcomes: the borrower posts the net saving ($19,094 after premium), and the DAO posts the paid claim. The registry refuses self-ratings. Validation Registry and HCS-14 are not built.</div>
-<div><b>Still missing</b>The SaucerSwap reserve swap is built and dry-run on live testnet quotes but not executed; x402 data purchases. Both need testnet.</div>
+<div><b>Still missing</b>x402 purchases of third-party data; real Pyth updates (needs a Hermes key); a Base explorer link for the rescue.</div>
 </div>
 </div>
 </header>
@@ -158,11 +158,11 @@ footer{background:var(--deep)}
 </div></section>
 
 <section class="band" id="real"><div class="in">
-<h2>Data, decisions and contracts are real; the chains are local until testnet accounts exist</h2>
+<h2>Data, decisions and contracts are real; Hedera ran on testnet, Base is a mainnet fork</h2>
 <div class="scroll"><table class="stack">
 <thead><tr><th>Part</th><th>Real</th><th>Simulated or local</th></tr></thead>
 <tbody>
-<tr><td>Hedera</td><td class="w">x402 with the official @x402/hedera client and facilitator, HCS, HTS NFTs, template policies, payouts</td><td class="w">A local hiero node (Blocky402 and HashScan on testnet, behind one switch)</td></tr>
+<tr><td>Hedera</td><td class="w">x402 with the official @x402/hedera client and facilitator, HCS, HTS NFTs, template policies, payouts</td><td class="w">Ran on Hedera testnet on 2026-12-04 with Blocky402 and HashScan links; <code>npm run demo</code> reruns it on a local node</td></tr>
 <tr><td>Base</td><td class="w">The real loan, Morpho Blue, Uniswap pools and the Chainlink rounds of 2026-12-03</td><td class="w">An anvil fork at block 65,502,075, not on an explorer</td></tr>
 <tr><td>Data</td><td class="w">Binance, ECB, Deribit, Morpho API, DefiLlama, with receipts</td><td class="w">Pyth readings come from MockPyth, because Hermes now needs an API key</td></tr>
 <tr><td>Buyers</td><td></td><td class="w">Our own agents, each with its own Hedera account</td></tr>
@@ -173,7 +173,6 @@ footer{background:var(--deep)}
 <section class="band alt" id="missing"><div class="in">
 <h2>Not built yet</h2>
 <ol class="risks">
-<li><b>The Hedera DeFi action is prepared, not executed.</b> The model proposes the reserve's USDC share and code caps it by live price impact. The swap targets SaucerSwap V2 WHBAR/USDC (0.0.5449, pool 0.0.9283328: 7,905 WHBAR + 29,120 USDC). A read-only dry run on testnet quotes 176 HBAR → 403 USDC. Executing it needs the testnet account.</li>
 <li><b>Pause and governance events and off-chain feeds have no history.</b> They are parsed and checked, then refused at “data to price it”. Stale Chainlink feeds (<code>oracle-stale</code>) are built and backtested from the feed's own rounds.</li>
 <li><b>Research bought over x402</b> from third-party sellers. Every source in use is free.</li>
 <li><b>Base Sepolia.</b> The rescue runs on the mainnet fork only.</li>
@@ -187,7 +186,6 @@ footer{background:var(--deep)}
 <div class="scroll"><table class="stack">
 <thead><tr><th>Need</th><th>Recommendation</th></tr></thead>
 <tbody>
-<tr><td class="w">A Hedera testnet operator (ECDSA), with its key in <code>underwriter/.env</code></td><td class="w">Yes. The setup script then creates the accounts, topic, NFT and contracts on testnet, and the SaucerSwap swap can be built.</td></tr>
 <tr><td class="w">A Pyth Hermes/Benchmarks API key (free trial)</td><td class="w">Yes, if testnet claims should verify real Pyth signatures.</td></tr>
 <tr><td class="w">Base Sepolia funds</td><td class="w">Only if the rescue should also show on a public explorer.</td></tr>
 <tr><td class="w">When the repo goes public</td><td class="w">Before Sun 2026-12-06 18:00 CET. Nothing is pushed until you say.</td></tr>
@@ -198,8 +196,8 @@ footer{background:var(--deep)}
 <section class="band alt" id="risks"><div class="in">
 <h2>Six risks, ranked</h2>
 <ol class="risks">
-<li><b>Hedera prize fit.</b> The SaucerSwap swap has not executed yet, and the testnet pool is shallow (about 180 HBAR within 2%). Until it runs, the “DeFi action on Hedera” rests on deposits and payouts made by contract.</li>
-<li><b>It all runs locally today.</b> There are no HashScan or Basescan links until testnet.</li>
+<li><b>Hedera prize fit.</b> The model-decided SaucerSwap swap ran once on testnet: 97 HBAR → 199.05 USDC at 0.61% impact. The pool is shallow (under 200 HBAR within 2%), and it is one swap, not a running strategy.</li>
+<li><b>No Base explorer link.</b> Hedera testnet has HashScan links; the rescue runs on a mainnet fork, so it has none.</li>
 <li><b>Composed recipes are priced on short histories.</b> Mitigation: a 1.5× minimum loading and the $2,500 cap. The quote says so.</li>
 <li><b>Model variance.</b> On the same request the loading moves by about ±0.2× between runs. The floor does not.</li>
 <li><b>The rescue holds a strong permission.</b> Morpho authorization is all-or-nothing. The contract is narrow, tested and unaudited.</li>

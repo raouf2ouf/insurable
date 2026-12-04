@@ -1,4 +1,6 @@
-# Underwriter agent: design
+# Insurable: design
+
+Insurable: tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not.
 
 Status: 2026-12-03 night. Phase 2 build. Scope changed from two fixed lines to recipes (Raouf confirmed, 2026-12-03). This file describes what is built, what is measured, and what is still missing.
 
@@ -77,16 +79,15 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 
 | Real | Simulated or local |
 |---|---|
-| Model decisions and their written reasons | Hedera: a **local node** (hiero local-node) until a testnet operator account exists. The code switches with `NETWORK=testnet`. |
+| Model decisions and their written reasons | Hedera: `npm run demo` uses a **local node** (hiero local-node). The same flow ran on **Hedera testnet** on 2026-12-04 (README, "On Hedera testnet"). |
 | All market data and histories, with receipts | Base: an **anvil fork of Base mainnet** at block 65,502,075, where the real loan, real Morpho, real Uniswap pools and real Chainlink rounds are replayed |
 | x402 payments with the official `@x402/hedera` client and facilitator (in-process on local; Blocky402 on testnet) | Buyers are our own agents |
-| HCS log, HTS policy NFTs, template policies, payouts, the ERC-8004 identity and buyer feedback (on the local node) | Pyth readings: Hermes now needs an API key, so a MockPyth with Pyth's interface signs the readings locally. The depeg claim replays 2023 prices. |
-| The rescue: real contracts and liquidity on the fork | Money is scaled: $1 of cover reserves $0.0001 of HBAR (labelled on screen) |
+| HCS log, HTS policy NFTs, template policies, payouts, the ERC-8004 identity and buyer feedback, the SaucerSwap reserve swap (on testnet, with HashScan links) | Pyth readings: Hermes now needs an API key, so a MockPyth with Pyth's interface signs the readings locally. The depeg claim replays 2023 prices. |
+| The rescue: real contracts and liquidity on the fork | Money is scaled: $1 of cover reserves $0.0001 of HBAR locally, $0.00005 on testnet (labelled on screen) |
 
 ## Not built yet
 
 - **Pause and governance events, and off-chain feeds, have no history fetcher.** `evm-event` and `public-feed` recipes are parsed and checked, then refused at "data to price it". These events are too rare to price honestly. Stale oracles are built (`oracle-stale`), and liquidation is covered through `loan-ltv`.
-- **The Hedera DeFi action is prepared, not executed.** In `src/hedera/reserve-swap.ts` the model proposes the share of the free reserve to hold in USDC, and code caps it by live price impact. The swap is SaucerSwap V2 WHBAR/USDC (token 0.0.5449, 0.3%, pool 0.0.9283328: 7,905 WHBAR and 29,120 USDC on 2026-12-03). A read-only dry run on testnet quotes 176 HBAR → 403 USDC. Executing needs the testnet operator.
 - **Buying research over x402 from third-party sellers** is not built. Every source used is free.
 - **Base Sepolia deployment** of `RescueRight` with a test market is not built. The fork shows the real loan instead.
 - **Uniswap v4.** The rescue routes through the two Uniswap v3 cbBTC/USDC pools on Base (fees 0.05% and 0.3%). v4 pools were not evaluated. The vendored `LiquidatorBase` supports v4 hops, but they are not exercised.
@@ -96,7 +97,6 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 
 | Need | Recommendation |
 |---|---|
-| Hedera testnet operator (ECDSA) in `underwriter/.env` | Yes. `src/hedera/setup.ts` then creates the agent, keeper, buyers, topic, NFT and contracts on testnet. |
 | Pyth: a Hermes/Benchmarks API key (free trial in Pyth Terminal) | Yes, if testnet claims should verify real Pyth signatures. Without it, local MockPyth stays. |
 | Base Sepolia funds | Only if the rescue should also run on a public explorer. The fork already shows the real case. |
 | Public repo timing | Before 2026-12-06 18:00 CET. Nothing is pushed until you say. |
@@ -104,12 +104,11 @@ Reviewed recipes with their seed capacity: stablecoin depeg, average, linear ($1
 
 ## Ranked risks
 
-1. **Hedera prize fit.** The model-decided SaucerSwap swap is built and dry-run against live testnet quotes, but has not executed.
-   - The testnet WHBAR/USDC pool is shallow: about 180 HBAR fills within 2%.
-   - Its price (2.34 USDC per HBAR) has nothing to do with the real one.
-   - The execute path (native HBAR as value, gas, USDC association) is unproven until the operator key lands.
-   - Until then, the "DeFi action on Hedera" rests on premium deposits and payouts.
-2. **Everything runs locally today.** There are no HashScan or Basescan links until testnet. Judges see local explorer links.
+1. **Hedera prize fit.** The model-decided SaucerSwap swap executed once on testnet (2026-12-04): 97 HBAR → 199.05 USDC at 0.61% impact.
+   - The testnet WHBAR/USDC pool is shallow: under 200 HBAR fills within 2%.
+   - Its price (about 2.07 USDC per HBAR) has nothing to do with the real one.
+   - It is one swap, not a running strategy.
+2. **The Base side has no public explorer link.** The rescue runs on a mainnet fork; Hedera testnet has HashScan links, Base does not.
 3. **Composed products are priced on short histories** (Morpho utilization: the last 2 years; stETH APY: DefiLlama daily since the pool was listed). The 1.5× minimum loading and the $2,500 cap are the answer, and the quote says so.
 4. **Model variance.** The loading varies by ±0.2× between runs on the same request. The floor does not.
 5. **The rescue holds a strong permission** (Morpho authorization is all-or-nothing). The contract is narrow, tested and unaudited, and the README says so.

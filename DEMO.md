@@ -1,4 +1,6 @@
-# Demo script (about 3:45, Raouf's voice)
+# Insurable: demo script (about 3:45, Raouf's voice)
+
+Pitch line (say it at 0:00 over the empty console, and again at the end): "Insurable: tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not."
 
 Rules from the winners deck:
 - The agent is acting on screen within 20 seconds.
@@ -8,12 +10,12 @@ Rules from the winners deck:
 
 Before recording:
 1. `npm run demo` (starts the Hedera node, runs setup if needed, starts the server).
-2. Open http://localhost:4402 full screen, with the HashScan tab or local explorer in a second tab.
+2. Open http://localhost:4402 full screen, with the local explorer in a second tab. For the testnet cut, show the HashScan links in README "On Hedera testnet" instead (the agent account, the topic, the paid claim).
 3. Pre-run nothing; the console starts empty.
 
 | Time | Screen | Voice |
 |---|---|---|
-| 0:00 | Console, empty. Click **1 · BTC loan**. The request appears in its lane; the checks start ticking. | "On December 3rd, a Morpho borrower on Base lost thirty-three thousand dollars to a liquidation. Here is that loan asking our agent for cover." |
+| 0:00 | Console, empty. Click **1 · BTC loan**. The request appears in its lane; the checks start ticking. | "Insurable: tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not. On December 3rd, a Morpho borrower on Base lost thirty-three thousand dollars to a liquidation. Here is that loan asking our agent for cover." |
 | 0:15 | Research lines: the loan read on-chain at block 65,502,077, DVOL, BTC history since 2018. | "The agent reads the loan on-chain: 79.9% LTV, liquidation at 86. It prices the one thing its rescue can't stop, a seven-percent BTC drop inside one hour, against every week since 2022." |
 | 0:35 | Quote card: floor 2.7% from code, loading around ×2 from the model with its reason, $33,266 cover for about $1,800–2,000. | "The floor comes from history, in code. The model adds a loading and has to say why. Code clamps it." |
 | 0:50 | x402 lines, then the NFT, the policy contract and the HCS entry, each with a link. Click one. | "The buyer's agent pays the premium over x402 on Hedera. We verify, bind, then settle, so a failed bind never charges. The policy is an NFT plus a contract that holds the full payout." |
@@ -26,6 +28,6 @@ Before recording:
 | 2:45 | Composed products: stETH APY, Morpho withdrawals frozen, EUR payroll, a stale Chainlink feed, each at $2,500. The DAO depeg is cut to $100k of what it asked. | "These four it had never seen. It builds them from the same parts, backtests them, and writes them small: $2,500 each, growing only with a clean track record on Hedera. The DAO asked for more than the book allows; code cut it." |
 | 3:05 | Market maker walks away at about 28%; the oracle-staleness buyer walks away at about 12%. | "Two buyers say no to the price. That's fine." |
 | 3:10 | Click **Depeg claim**. The 2023 SVB-weekend prices go in; PAID; HCS "settled"; the DAO's ERC-8004 feedback "claim-paid". | "Claims: the DAO's policy reads signed prices from the SVB weekend, checks the average itself, and pays. The DAO's agent records the paid claim in our reputation, and the recipe's track record grows." |
-| 3:30 | The HCS log column, scrolled. | "Every quote, refusal, payment, rescue and payout is on Hedera. Twelve thousand instead of thirty-three. That's the underwriter." |
+| 3:30 | The HCS log column, scrolled. | "Every quote, refusal, payment, rescue and payout is on Hedera. Twelve thousand instead of thirty-three. That's Insurable: tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not." |
 
-Say "replayed" and "fork" out loud. Never say "live mainnet". If testnet runs by recording day, swap the local explorer links for HashScan.
+Say "replayed" and "fork" out loud. Never say "live mainnet". The same flow ran on Hedera testnet on 2026-12-04; for public proof, cut to its HashScan pages (README, "On Hedera testnet").
