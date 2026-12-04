@@ -1,9 +1,9 @@
 {
-  "name": "underwriter",
+  "name": "insurable",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "An underwriter agent: it researches a risk described in words and writes cover with a measurable trigger, or refuses with a reason.",
+  "description": "Insurable, an underwriter agent: it researches a risk described in words and writes cover with a measurable trigger, or refuses with a reason.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

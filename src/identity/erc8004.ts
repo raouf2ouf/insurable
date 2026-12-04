@@ -19,9 +19,9 @@ const LOGO = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3
 export function registrationFile(agentId: number, identityRegistry: string, topic: string) {
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
-    name: "Underwriter",
+    name: "Insurable",
     description:
-      "An underwriter agent. Describe what you are afraid of losing; it researches the risk, then writes cover with a measurable trigger, a price and a limit, or refuses and names the check that failed. Premiums over x402 on Hedera; every decision on HCS.",
+      "Tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not. An underwriter agent: it researches the risk, then writes cover with a measurable trigger, a price and a limit, or refuses and names the check that failed. Premiums over x402 on Hedera; every decision on HCS.",
     image: LOGO,
     services: [
       { name: "web", endpoint: publicUrl() },
