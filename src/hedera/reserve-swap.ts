@@ -19,6 +19,7 @@ const RELAY = process.env.HEDERA_TESTNET_RELAY ?? "https://testnet.hashio.io/api
 const USDC = SAUCERSWAP_TESTNET.tokens.USDC; // 0.0.5449, pinned by id (see saucerswap-check.ts)
 const FEE = 3000; // the only WHBAR/USDC tier with depth on testnet (pre-flight, 2026-12-03)
 const MAX_SHARE = 0.5;
+const MAX_HBAR = 180; // hard cap on one swap, set by the manager for the first testnet swap
 const MAX_IMPACT = 0.02;
 const MIN_OUT_SLIPPAGE = 0.005;
 
@@ -70,7 +71,15 @@ async function maxSize(quoter: Hex, upTo: number): Promise<{ hbar: number; unit:
 async function main() {
   const execute = process.argv.includes("--execute");
   if (execute && config.network !== "testnet") throw new Error("--execute runs on Hedera testnet only (NETWORK=testnet)");
-  const agentId = process.env.HEDERA_AGENT_ID;
+  const { party } = await import("./accounts.js");
+  let agentId: string | undefined;
+  let agentEvm: Hex | undefined;
+  try {
+    ({ id: agentId, evm: agentEvm } = party("agent"));
+    if (config.network !== "testnet") agentId = agentEvm = undefined; // the local node's agent is not on testnet
+  } catch {
+    agentId = undefined;
+  }
   const quoter = (await mirror<{ evm_address: Hex }>(`/contracts/${SAUCERSWAP_TESTNET.quoter}`)).evm_address;
 
   // the free reserve: the agent's HBAR minus what its open policies hold (they hold their caps in their own contracts, so the
@@ -104,15 +113,16 @@ async function main() {
 
   const d = await ask({ purpose: "reserve split", system: SYSTEM, prompt: JSON.stringify(facts), schema: ReserveDecision });
   const share = Math.min(MAX_SHARE, Math.max(0, d.value.shareToUsdc));
-  const amount = Math.min(Math.floor(free * share), cap.hbar);
+  const amount = Math.min(Math.floor(free * share), cap.hbar, MAX_HBAR);
   console.log(`model: swap ${(d.value.shareToUsdc * 100).toFixed(0)}% of the free reserve — ${d.value.reason}`);
-  console.log(`code: ${share !== d.value.shareToUsdc ? `share clamped to ${share}; ` : ""}size ${amount} HBAR (${free * share > cap.hbar ? `cut to the ${cap.hbar} HBAR the pool fills within 2%` : "within the 2% impact limit"})`);
+  const why = amount === MAX_HBAR && free * share > MAX_HBAR ? `cut to the ${MAX_HBAR} HBAR hard cap` : free * share > cap.hbar ? `cut to the ${cap.hbar} HBAR the pool fills within 2%` : "within the 2% impact limit";
+  console.log(`code: ${share !== d.value.shareToUsdc ? `share clamped to ${share}; ` : ""}size ${amount} HBAR (${why})`);
   if (amount <= 0) return console.log("nothing to swap");
 
   const quoted = await quote(quoter, amount);
   const minOut = BigInt(Math.floor(quoted * (1 - MIN_OUT_SLIPPAGE) * 1e6));
   const router = (await mirror<{ evm_address: Hex }>(`/contracts/${SAUCERSWAP_TESTNET.router}`)).evm_address;
-  const recipient = (process.env.HEDERA_AGENT_EVM ?? "0x0000000000000000000000000000000000000000") as Hex;
+  const recipient = (agentEvm ?? "0x0000000000000000000000000000000000000000") as Hex;
   const path = encodePacked(["address", "uint24", "address"], [longZero(SAUCERSWAP_TESTNET.whbarToken), FEE, longZero(USDC)]);
   const swap = encodeFunctionData({ abi: ROUTER_ABI, functionName: "exactInput", args: [{ path, recipient, deadline: BigInt(Math.floor(Date.now() / 1000) + 300), amountIn: BigInt(amount) * 10n ** 8n, amountOutMinimum: minOut }] });
   const data = encodeFunctionData({ abi: ROUTER_ABI, functionName: "multicall", args: [[swap, encodeFunctionData({ abi: ROUTER_ABI, functionName: "refundETH" })]] });
@@ -120,7 +130,6 @@ async function main() {
   if (!execute) return console.log("dry run: nothing sent");
 
   // ---- testnet only, with the agent's own key
-  const { party } = await import("./accounts.js");
   const { clientFor, txLink } = await import("./client.js");
   const { hcs } = await import("../underwriter/bind.js");
   const agent = party("agent");

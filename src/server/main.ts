@@ -159,7 +159,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(config.port, async () => {
   publish({ lane: "book", kind: "info", title: `underwriter up on :${config.port} (${config.network}; model ${config.modelBackend}:${config.model}; x402 facilitator ${config.hedera.facilitator})` });
-  if (config.network === "local" && process.env.BASE_RPC_URL) {
+  if (process.env.BASE_RPC_URL) {
     prepareLoanFork().catch((e) => publish({ lane: "keeper", kind: "error", title: `fork: ${(e as Error).message}` }));
   }
 });

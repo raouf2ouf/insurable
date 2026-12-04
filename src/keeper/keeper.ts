@@ -132,11 +132,10 @@ const MOCKPYTH_ABI = parseAbi(["function createPriceFeedUpdateData(bytes32 id, i
 
 /**
  * Replays the real USDC/USDT hourly closes of 2023-03-11 (the SVB weekend) into the policy's term on MockPyth, then claims.
- * On testnet the same call takes real Pyth-signed updates from Hermes (needs a Pyth API key). Labelled as a replay on screen.
+ * Same on the local node and on testnet: MockPyth stands in for Pyth until there is a Hermes API key. Labelled as a replay on screen.
  */
 export async function replayDepegClaim(policy: Hex, serial: number, recipeId: string) {
   const dep = loadDeployment();
-  if (config.network !== "local") throw new Error("depeg replay runs on the local node's MockPyth; on testnet the claim uses Hermes updates");
   const s = await binance("USDCUSDT", "1h", Date.parse("2023-03-11T00:00:00Z") / 1000, Date.parse("2023-03-11T08:00:00Z") / 1000);
   const worst = s.points.slice(0, 8);
   publish({ lane, kind: "keeper", chain: "hedera", title: `replay: USDC hourly closes of 2023-03-11 (SVB weekend) ${worst.map((p) => p.v.toFixed(4)).join(", ")}` });

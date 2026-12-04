@@ -1,6 +1,8 @@
 // Who is who. On the local node these are the node's own published dev accounts (hiero local-node README: public, no value).
 // On testnet they come from .env (HEDERA_OPERATOR_ID/KEY, created by Raouf) and the accounts the setup script derives from it.
-import { config } from "../config.js";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { ROOT, config } from "../config.js";
 
 export interface Party {
   id: string; // 0.0.x
@@ -20,11 +22,25 @@ export const LOCAL_OPERATOR = {
   key: "302e020100300506032b65700422042091132178e72057a1d7528025956fe39b0b847f200ab59b2fdd367017f3087137",
 };
 
+// testnet agent and keeper accounts, created by the setup script from the operator account: gitignored, mode 600, never logged
+const rolesPath = () => resolve(ROOT, `.state/hedera-${config.network}-roles.json`);
+
+export function savedRoles(): Partial<Record<"agent" | "keeper", Party>> {
+  return existsSync(rolesPath()) ? JSON.parse(readFileSync(rolesPath(), "utf8")) : {};
+}
+
+export function saveRole(role: "agent" | "keeper", p: Party) {
+  mkdirSync(resolve(ROOT, ".state"), { recursive: true });
+  writeFileSync(rolesPath(), JSON.stringify({ ...savedRoles(), [role]: p }, null, 2), { mode: 0o600 });
+}
+
 export function party(role: "agent" | "keeper"): Party {
   if (config.network === "local") return LOCAL[role];
   const p = process.env[`HEDERA_${role.toUpperCase()}_ID`];
   const k = process.env[`HEDERA_${role.toUpperCase()}_KEY`];
   const e = process.env[`HEDERA_${role.toUpperCase()}_EVM`];
-  if (!p || !k || !e) throw new Error(`testnet ${role} account missing in .env (run the setup script with an operator account)`);
-  return { id: p, key: k, evm: e as `0x${string}` };
+  if (p && k && e) return { id: p, key: k, evm: e as `0x${string}` };
+  const saved = savedRoles()[role];
+  if (!saved) throw new Error(`testnet ${role} account missing (run NETWORK=testnet npm run setup with the operator account in .env)`);
+  return saved;
 }

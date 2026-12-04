@@ -32,7 +32,7 @@ export async function saveBook(b: BoundPolicy[]) {
   writeFileSync(bookPath(), JSON.stringify(b, null, 2));
 }
 
-/** HBAR per USD of cover. Testnet and local money is scaled (MONEY_SCALE, default 1:10,000) and labelled so on screen. */
+/** HBAR per USD of cover. Testnet and local money is scaled (MONEY_SCALE: 1:10,000 local, 1:20,000 testnet) and labelled so on screen. */
 export async function hbarUsd(): Promise<number> {
   const s = await binance("HBARUSDT", "1h", Math.floor(Date.now() / 1000) - 6 * 3600);
   return s.points[s.points.length - 1].v;

@@ -1,4 +1,5 @@
-// One switch: NETWORK=local (Hedera local node + anvil fork of Base) or NETWORK=testnet (Hedera testnet + Base Sepolia).
+// One switch: NETWORK=local (Hedera local node) or NETWORK=testnet (Hedera testnet). The Base side is an anvil fork of Base mainnet
+// in both modes: the showcase loan exists only there, and nothing is ever sent to mainnet.
 // Secrets come from .env (gitignored) and are never logged.
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -32,7 +33,7 @@ export interface HederaNet {
 }
 
 export interface EvmNet {
-  name: "base-fork" | "base-sepolia";
+  name: "base-fork";
   chainId: number;
   rpcUrl: string;
   explorer: (kind: "tx" | "address", id: string) => string;
@@ -82,23 +83,15 @@ const baseFork: EvmNet = {
   uniswapV4PoolManager: "0x498581fF718922c3f8e6A244956aF099B2652b2b",
 };
 
-const baseSepolia: EvmNet = {
-  name: "base-sepolia",
-  chainId: 84532,
-  rpcUrl: process.env.BASE_SEPOLIA_RPC_URL ?? "https://sepolia.base.org",
-  explorer: (kind, id) => `https://sepolia.basescan.org/${kind}/${id}`,
-  morpho: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-  uniswapV4PoolManager: "0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408",
-};
-
 export const config: Config = {
   network: NETWORK,
   hedera: NETWORK === "testnet" ? hederaTestnet : hederaLocal,
-  evm: NETWORK === "testnet" ? baseSepolia : baseFork,
+  evm: baseFork,
   modelBackend: (process.env.MODEL_BACKEND as "cli" | "api") ?? (process.env.ANTHROPIC_API_KEY_UNDERWRITER ? "api" : "cli"),
   model: process.env.MODEL ?? "claude-opus-5-5",
   port: Number(process.env.PORT ?? 4402),
-  moneyScale: Number(process.env.MONEY_SCALE ?? 1e-4),
+  // 1:10,000 on the local node; 1:20,000 on testnet, so the demo fits the 1,000 testnet HBAR budget with HBAR near $0.05
+  moneyScale: Number(process.env.MONEY_SCALE ?? (NETWORK === "testnet" ? 5e-5 : 1e-4)),
 };
 
 export function need(name: string): string {

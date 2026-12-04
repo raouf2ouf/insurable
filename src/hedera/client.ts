@@ -2,7 +2,7 @@
 // local node and testnet; only the client endpoint differs (config.hedera).
 import {
   AccountCreateTransaction, AccountId, Client, Hbar, PrivateKey, TokenCreateTransaction, TokenMintTransaction, TokenSupplyType,
-  TokenType, TopicCreateTransaction, TopicMessageSubmitTransaction, TransferTransaction, NftId, TokenId, TopicId, AccountBalanceQuery,
+  TokenType, TopicCreateTransaction, TopicMessageSubmitTransaction, TransferTransaction, NftId, TokenId, TopicId,
 } from "@hiero-ledger/sdk";
 import { config } from "../config.js";
 
@@ -55,6 +55,7 @@ export async function createPolicyNft(c: Client, treasury: string, supplyKeyHex:
     .setTreasuryAccountId(AccountId.fromString(treasury))
     .setSupplyKey(k.publicKey)
     .setTokenMemo("One NFT per policy; metadata points at its HCS record")
+    .setMaxTransactionFee(new Hbar(40)) // token creation is priced at about $1, over 20 HBAR when HBAR is under $0.05
     .execute(c);
   return (await tx.getReceipt(c)).tokenId!.toString();
 }
@@ -95,9 +96,10 @@ export async function sendHbar(c: Client, from: string, to: string, hbar: number
   return { txId, link: txLink(txId) };
 }
 
-export async function hbarBalance(c: Client, id: string): Promise<number> {
-  const b = await new AccountBalanceQuery().setAccountId(AccountId.fromString(id)).execute(c);
-  return b.hbars.toBigNumber().toNumber();
+/** HBAR balance from the mirror node (the SDK's AccountBalanceQuery is deprecated). The mirror trails consensus by a few seconds. */
+export async function hbarBalance(id: string): Promise<number> {
+  const j = await mirror<{ balance: { balance: number } }>(`/accounts/${id}`);
+  return j.balance.balance / 1e8;
 }
 
 /** Mirror node read (topic history for the track record, NFT owners, etc.). */
