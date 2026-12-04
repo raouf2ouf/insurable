@@ -45,7 +45,7 @@ The full flow ran on Hedera testnet on 2026-12-04, with the Base side on the mai
 | ERC-8004 registries (agent #1) | [identity](https://hashscan.io/testnet/contract/0x87bad02c95e2d0f2e5e88199d24ae1232093cd4c), [reputation](https://hashscan.io/testnet/contract/0x93b05e4f10cdb1f6968f00fcdc1d2d1f3c6ecdf5) |
 | Reserve swap on SaucerSwap V2: 97 HBAR → 199.05 USDC | [swap](https://hashscan.io/testnet/transaction/0.0.11730121-1796396864-318948718) |
 
-The testnet deployment was made before the project was named, so the HTS token reads "Underwriter Policy", the topic memo "underwriter: decision log" and the on-chain ERC-8004 registration "Underwriter". Ids are in [`deployments/hedera-testnet.json`](deployments/hedera-testnet.json).
+The testnet deployment was made before the project was named, so the HTS token reads "Underwriter Policy" and the topic memo "underwriter: decision log"; neither has an admin key, so they stay. The ERC-8004 registration of agent #1 was rewritten on chain to "Insurable" ([setAgentURI](https://hashscan.io/testnet/transaction/0x26913499ef9f7c0285324360173ae8e5503650c9bb6514f4e0f73f6743b5d39c), logged as HCS #28); its `tokenURI` is byte-identical to the file the server serves at `/.well-known/agent-registration.json` (`src/identity/set-uri.ts` checks it). Ids are in [`deployments/hedera-testnet.json`](deployments/hedera-testnet.json).
 
 To run it on testnet yourself: put `HEDERA_OPERATOR_ID` and `HEDERA_OPERATOR_KEY` in `.env`, then `NETWORK=testnet npm run setup` (it creates the agent, keeper and buyer accounts, about 720 HBAR) and `NETWORK=testnet npm run server`.
 
