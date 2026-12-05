@@ -85,7 +85,7 @@ export function recipeId(r: Recipe): `0x${string}` {
 /** Recipes reviewed before launch, with the capacity they start with (USD). Anything else is composed by the agent for a new risk. */
 export const REVIEWED: { name: string; matches: (r: Recipe) => boolean; seedCapUsd: number }[] = [
   { name: "stablecoin depeg (average, linear)", matches: (r) => r.trigger.kind === "price" && /^(USDC|USDT)\//.test(r.trigger.feed ?? "") && r.condition.mode === "average" && r.payout.kind === "linear", seedCapUsd: 100_000 },
-  { name: "crypto crash (spot, fixed)", matches: (r) => r.trigger.kind === "price" && /^(BTC|ETH)\//.test(r.trigger.feed ?? "") && r.condition.cmp === "below" && r.payout.kind === "fixed", seedCapUsd: 50_000 },
+  { name: "crypto crash (fixed payout)", matches: (r) => r.trigger.kind === "price" && /^(BTC|ETH)\//.test(r.trigger.feed ?? "") && r.condition.cmp === "below" && r.payout.kind === "fixed", seedCapUsd: 50_000 },
   { name: "Morpho loan gap (liquidation penalty)", matches: (r) => r.trigger.kind === "loan-ltv" && r.payout.kind === "reported", seedCapUsd: 50_000 },
 ];
 
