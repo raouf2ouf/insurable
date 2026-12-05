@@ -460,7 +460,7 @@ function onKeeper(e) {
 const logKinds = { quote: "a", refused: "r", bound: "g", premium: "g", settled: "g", rescued: "g", feedback: "v", "agent-uri": "v", swap: "a" };
 function logBrief(d) {
   return d.t === "quote" ? `${d.buyer}: ${d.product} · ${usd(d.coverUsd)} for ${usd(d.premiumUsd)}`
-    : d.t === "refused" ? `${d.buyer}: ${(d.failed || []).join(", ")}`
+    : d.t === "refused" ? `${d.buyer}: ${(d.failed || []).map(failLabel).join(", ")}`
     : d.t === "bound" ? `policy NFT #${d.serial} → ${d.to ?? d.payer ?? ""} · holds ${d.capHbar} HBAR`
     : d.t === "premium" ? `policy #${d.serial}: ${(d.tinybars / 1e8).toFixed(4)} HBAR ${d.via === "transfer" ? "by plain transfer (not x402)" : "over x402"}`
     : d.t === "rescued" ? `loan ${d.ltvBefore}% → ${d.ltvAfter}% LTV · all-in ${usd(d.costUsd ?? 0)} (Base fork)`
