@@ -13,7 +13,8 @@ import { mirror, txLink } from "../hedera/client.js";
 import { loadDeployment } from "../hedera/deployments.js";
 import { book, reserve } from "../underwriter/book.js";
 import { FAMILY_SHARE_MAX } from "../engine/capacity.js";
-import { BUYERS } from "../demo/buyers.js";
+import { BUYERS, CBBTC_USDC_MARKET } from "../demo/buyers.js";
+import { KNOWN_POOLS } from "../engine/recipe.js";
 
 /** Our demo agents send this header with their requests; anything without it is an outside agent, whatever handle it claims. */
 export const DEMO_TOKEN = randomUUID();
@@ -74,6 +75,21 @@ async function readLog(): Promise<Entry[]> {
   return log;
 }
 
+// ------------------------------------------------------------------ family names
+
+// Families are keyed by feed, market id or pool id (src/underwriter/pipeline.ts, family()). For people, name the ones we know;
+// for any other id, fall back to the newest policy's title in that family, so a raw id never leads a row.
+const KNOWN_MARKETS: Record<string, string> = { [CBBTC_USDC_MARKET.slice(0, 10)]: "Morpho cbBTC/USDC (Base)" };
+const POOL_NAMES: Record<string, string> = Object.fromEntries(Object.entries(KNOWN_POOLS).map(([name, id]) => [id.slice(0, 10), name]));
+function familyName(family: string, titles: string[]): string {
+  const [kind, id = ""] = family.split(" ");
+  if (kind === "loans" && KNOWN_MARKETS[id]) return `${KNOWN_MARKETS[id]} loans`;
+  if (kind === "morpho-market" && KNOWN_MARKETS[id]) return `${KNOWN_MARKETS[id]} withdrawals`;
+  if (kind === "defillama-pool" && POOL_NAMES[id]) return `${POOL_NAMES[id]} ${titles.some((t) => /\bTVL\b/.test(t)) ? "TVL" : "APY"}`;
+  if (/^[A-Z0-9]+\/[A-Z]+$/.test(family)) return `${family} price`;
+  return titles[titles.length - 1] ?? family;
+}
+
 // ------------------------------------------------------------------ rows and stats
 
 /** The line's stations that carry a check, in order: a refusal "stops" at the first failed one. */
@@ -128,7 +144,7 @@ export async function ledger() {
     if (serial !== undefined) outcome = paid.has(serial) ? "paid out" : rescued.has(serial) ? "rescued" : pol?.status === "expired" ? "expired" : "written";
     rows.push({
       q, seq, at, link, who, lane,
-      name: ourTest ? `Our test of the wallet flow (${ourTest}'s account)` : who === "ours" && agent ? agent.name : who === "person" ? "A person" : `Outside agent "${lane.slice(0, 40)}"`,
+      name: ourTest ? `Wallet-flow test` : who === "ours" && agent ? agent.name : who === "person" ? "A person" : `Outside agent "${lane.slice(0, 40)}"`,
       account,
       request: a?.request ?? (who === "ours" && agent && !ourTest ? agent.request : null),
       words: a?.request ? "stored" : who === "ours" && agent && !ourTest ? "standing request" : null,
@@ -144,7 +160,8 @@ export async function ledger() {
   const active = b.filter((p) => p.status === "active");
   const families = [...new Set(active.map((p) => p.family))].map((family) => {
     const usedUsd = active.filter((p) => p.family === family).reduce((s, p) => s + p.coverUsd, 0);
-    return { family, usedUsd, limitUsd: FAMILY_SHARE_MAX * res.usd, share: res.usd > 0 ? usedUsd / res.usd : 0 };
+    const titles = active.filter((p) => p.family === family).sort((x, y) => x.boundAt.localeCompare(y.boundAt)).map((p) => p.title);
+    return { family, name: familyName(family, titles), usedUsd, limitUsd: FAMILY_SHARE_MAX * res.usd, share: res.usd > 0 ? usedUsd / res.usd : 0 };
   }).sort((x, y) => y.share - x.share);
 
   const decided = rows.length;
