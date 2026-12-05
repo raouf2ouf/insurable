@@ -49,7 +49,7 @@ The page handles each wallet state on screen: not connected, wrong network, acco
 
 On the local node no real wallet can connect, so the page offers a **local test wallet**, labelled as such. It is a fresh account with no token links, and it signs exactly what a real wallet would sign. `npm run selftest:person` runs the whole person flow against a running local server through the page's own wallet code. It covers refusal before the token link, the token link, the x402 payment, the NFT on the mirror node, a second payment refused, the plain transfer, and the automatic refund.
 
-On testnet the wallet needs `WALLETCONNECT_PROJECT_ID` in `.env` (a free Reown project). HashPack is found through its browser extension, or paired by QR code from the phone.
+`npm run check:person-testnet` runs the same flow on testnet against `NETWORK=testnet npm run server`. A demo buyer account signs the transaction body exactly as a wallet does, and the payment goes through Blocky402 ([links](#on-hedera-testnet)). On testnet the wallet needs `WALLETCONNECT_PROJECT_ID` in `.env` (a free Reown project). HashPack is found through its browser extension, or paired by QR code from the phone.
 
 | Refused, the failed check named | Link the token before paying | Plain transfer, not x402 |
 |---|---|---|
@@ -71,6 +71,7 @@ The full flow ran on Hedera testnet on 2026-12-04, with the Base side on the mai
 | DAO depeg cover ($100k, 104.54 HBAR held), then the claim paid by the policy contract | [premium](https://hashscan.io/testnet/transaction/0.0.7162784-1796396684-018185388), [policy written](https://hashscan.io/testnet/transaction/0xe2ba9d2b837a68e19c963cd0dcd7e28d7a13130ef30f39e9b88666eeee228e99), [**paid**](https://hashscan.io/testnet/transaction/0xae9efac26839e092755f66b564f583ff1fea6fd8604adceb4218343c946f0527), [feedback 100/100](https://hashscan.io/testnet/transaction/0x26afb7f252a1222352843a6bc07c381b539d5877be51045e65665be613180540) |
 | ERC-8004 registries (agent #1) | [identity](https://hashscan.io/testnet/contract/0x87bad02c95e2d0f2e5e88199d24ae1232093cd4c), [reputation](https://hashscan.io/testnet/contract/0x93b05e4f10cdb1f6968f00fcdc1d2d1f3c6ecdf5) |
 | Reserve swap on SaucerSwap V2: 97 HBAR → 199.05 USDC | [swap](https://hashscan.io/testnet/transaction/0.0.11730121-1796396864-318948718) |
+| The person flow (2026-12-05), with a demo buyer account signing the transaction body as a wallet does over WalletConnect: x402 through Blocky402 with the page's one-node transfer, then the plain-transfer fallback (not x402) | [x402 premium](https://hashscan.io/testnet/transaction/0.0.7162784-1796463783-567583395), [NFT #6 to the payer](https://hashscan.io/testnet/transaction/0.0.11730121-1796463784-886307055); [plain transfer with memo](https://hashscan.io/testnet/transaction/0.0.11730136-1796463827-671125828), [NFT #7](https://hashscan.io/testnet/transaction/0.0.11730121-1796463836-190415693) |
 
 The testnet deployment was made before the project was named, so the HTS token reads "Underwriter Policy" and the topic memo "underwriter: decision log"; neither has an admin key, so they stay. The ERC-8004 registration of agent #1 was rewritten on chain to "Insurable" ([setAgentURI](https://hashscan.io/testnet/transaction/0x26913499ef9f7c0285324360173ae8e5503650c9bb6514f4e0f73f6743b5d39c), logged as HCS #28); its `tokenURI` is byte-identical to the file the server serves at `/.well-known/agent-registration.json` (`src/identity/set-uri.ts` checks it). Ids are in [`deployments/hedera-testnet.json`](deployments/hedera-testnet.json).
 
@@ -212,7 +213,7 @@ The console has four tabs:
 | x402 with the official client and facilitator; HCS, HTS, contracts, payouts | Base runs on an anvil fork of mainnet. The loan, Morpho, the Uniswap pools and the Chainlink rounds are all real. |
 | The rescue on real Uniswap liquidity (on the fork) | Pyth readings come from MockPyth, because Hermes needs an API key. The depeg claim replays 2023-03-11 prices. |
 | A person's payment from their own wallet: the same x402 path, same server checks | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR locally, $0.00005 on testnet). |
-| | On the local node the person's wallet is the labelled local test wallet. A real wallet (HashPack) works only on testnet, and has not paid there yet: it needs a WalletConnect project id. |
+| | On the local node the person's wallet is the labelled local test wallet. On testnet the x402 path ran with a demo buyer key signing like a wallet; a real wallet (HashPack) has not paid yet: it needs a WalletConnect project id. |
 
 ## Agent identity and reputation (ERC-8004)
 

@@ -44,7 +44,7 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 | `src/keeper/fetch-rounds.ts`, `fork.ts`, `keeper.ts` | Written by Claude Code |
 | `src/server/main.ts` | Written by Claude Code |
 | `src/console/index.html` | Written by Claude Code. Rewritten on 2026-12-05 in the "Seven stops" direction, which Raouf picked from two mockups. |
-| `src/human/limits.ts`, `account.ts`, `transfer.ts`, `devwallet.ts`, `selftest.ts` | Written by Claude Code (the person flow: rate limits, account readiness, the plain-transfer fallback, the local test wallet, the self-test). Raouf decided on the fallback "plain transfer, labelled not x402". |
+| `src/human/limits.ts`, `account.ts`, `transfer.ts`, `devwallet.ts`, `selftest.ts`, `testnet-check.ts` | Written by Claude Code (the person flow: rate limits, account readiness, the plain-transfer fallback, the local test wallet, the self-test). Raouf decided on the fallback "plain transfer, labelled not x402". |
 | `src/wallet/browser.ts`, `bundle.ts`, `shims.ts` | Written by Claude Code on `@walletconnect/sign-client`, `@hiero-ledger/sdk` and `@x402/core`. The extension discovery messages follow `@hashgraph/hedera-wallet-connect` (Apache-2.0); no code was copied from it. |
 | `src/identity/erc8004.ts` | Written by Claude Code: registration file, setup deploy, buyer feedback, reputation reads | |
 | `src/demo/up.ts` | Written by Claude Code: the one-command local demo | |

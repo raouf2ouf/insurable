@@ -20,7 +20,8 @@
     "reserve:swap": "tsx src/hedera/reserve-swap.ts",
     "demo": "tsx src/demo/up.ts",
     "demo:down": "tsx src/demo/up.ts --down",
-    "selftest:person": "tsx src/human/selftest.ts"
+    "selftest:person": "tsx src/human/selftest.ts",
+    "check:person-testnet": "NETWORK=testnet tsx src/human/testnet-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
