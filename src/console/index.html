@@ -42,7 +42,13 @@ nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .wallet button.ghost{background:none;color:var(--dim);font-weight:600}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:calc(100% - 58px)}
 .stage{overflow:auto;padding:16px 24px 24px}
-.side{border-left:1px solid var(--edge);overflow:auto;padding:16px 20px}
+.side{border-left:1px solid var(--edge);overflow:auto;padding:16px 20px;position:relative}
+.sidetoggle{position:absolute;top:14px;right:16px;background:none;border:1px solid var(--edge);border-radius:6px;color:var(--dim);font:600 12px/1 inherit;padding:5px 8px;cursor:pointer}
+.sidetoggle:hover,.sidetoggle:focus-visible{color:var(--ink);border-color:var(--dim)}
+.app.noside{grid-template-columns:minmax(0,1fr) 44px}
+.app.noside .side{padding:12px 0;overflow:hidden}
+.app.noside .side > :not(.sidetoggle){display:none}
+.app.noside .sidetoggle{position:static;writing-mode:vertical-rl;border:0;margin:0 auto;display:block;padding:8px 10px;font-size:13px;color:var(--ink)}
 .tab[hidden]{display:none}
 h2{font:700 15px "Figtree";margin:0 0 10px}
 h2 .dim{font-weight:500}
@@ -243,7 +249,7 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
 @media(max-width:1100px){.charts{grid-template-columns:1fr}}
 @media(max-width:760px){.reqs{grid-template-columns:52px minmax(0,1fr) 154px}.reqs .h:nth-child(3),.reqs .h:nth-child(5),.reqs .h:nth-child(6),.reqs .q,.reqs .m{display:none}.reqs .o{grid-column:2/4;padding-top:0;border-top:0}}
 @media(max-width:1280px){.chip.rep{display:none}}
-@media(max-width:1100px){.app{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--edge)}.stage{overflow:visible}.app{height:auto}}
+@media(max-width:1100px){.app,.app.noside{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--edge)}.stage{overflow:visible}.app{height:auto}}
 @media(max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 16px}.chips{margin-left:0;justify-content:flex-start}.stage{padding:14px 16px}.cols,.split{grid-template-columns:1fr}.lineband{height:190px}.map{grid-template-columns:110px repeat(11,minmax(0,1fr)) 0}.map .hd:not(.grp){font-size:0}.map .out{visibility:hidden;overflow:hidden;padding:0;height:0;font-size:0}.ask{flex-direction:column}.ask .go{flex-direction:row;align-items:center}}
 @media(prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
 </style>
@@ -328,7 +334,8 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
       <div class="feed" id="claimFeed"></div>
     </section>
   </main>
-  <aside class="side">
+  <aside class="side" id="side">
+    <button class="sidetoggle" id="sideToggle" aria-controls="side" aria-expanded="true" title="Hide the Hedera log (it keeps filling)">Hide</button>
     <h2>Hedera log <span class="dim" id="topic"></span></h2>
     <ul class="log" id="log"><li class="empty" style="display:block">Every quote, refusal, payment, policy, rescue and payout lands here, on HCS.</li></ul>
     <p class="scale" id="scale"></p>
@@ -590,7 +597,7 @@ async function loadState() {
   const rep = [cp ? `${cp.count} claim${cp.count === 1 ? "" : "s"} paid` : "", ns ? `latest rescue saved a borrower ${usd(ns.last)}${ns.count > 1 ? ` (${ns.count} rescues rated, mean ${usd(ns.mean)})` : ""}` : ""].filter(Boolean).join(", ") || "no feedback yet";
   $("chips").innerHTML = `<span class="chip" title="reserve ${state.reserve.hbar.toFixed(0)} HBAR (${scaled(state.reserve.hbar)})">Hedera ${state.network === "local" ? "local node" : "testnet"}</span>` +
     (i ? `<span class="chip rep"><a href="${esc(i.links.identity)}" target="_blank" rel="noopener">ERC-8004 agent #${i.agentId}</a> · ${esc(rep)}</span>` : "");
-  $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener">topic ${esc(state.hedera.topic)}</a>`;
+  $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener" title="HashScan opens the topic on its Summary tab; the messages are under Messages. Each entry here links to its own message transaction.">topic ${esc(state.hedera.topic)}</a>`;
   $("scale").textContent = `Reserve ${state.reserve.hbar.toFixed(0)} HBAR. Play money, ${scaleRule()} ($1 of cover is reserved as ${state.moneyScale} USD of HBAR). Prices, history and the loan are real. Model: ${state.model}.`;
   $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of the reserve per trigger family</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
   renderBoard(); renderLoanMap();
@@ -995,6 +1002,15 @@ es.onmessage = (m) => onEvent(JSON.parse(m.data));
 
 const lineRo = new ResizeObserver(() => drawLine(mine ? laneOf(mine) : null)); lineRo.observe($("line"));
 const chartRo = new ResizeObserver(drawChart); chartRo.observe($("chart"));
+// The Hedera log column folds away for recording (?log=hidden, or the Hide button); it keeps filling while hidden.
+function setSide(open) {
+  document.querySelector(".app").classList.toggle("noside", !open);
+  const b = $("sideToggle"); b.textContent = open ? "Hide" : "Hedera log"; b.setAttribute("aria-expanded", String(open));
+  b.title = open ? "Hide the Hedera log (it keeps filling)" : "Show the Hedera log";
+  try { localStorage.setItem("insurable.side", open ? "open" : "hidden"); } catch {}
+}
+$("sideToggle").addEventListener("click", () => setSide(document.querySelector(".app").classList.contains("noside")));
+{ const q = new URLSearchParams(location.search).get("log"); let saved = null; try { saved = localStorage.getItem("insurable.side"); } catch {} setSide((q ?? saved) !== "hidden"); }
 loadState(); refreshLeft();
 fetch("/api/hcs/recent").then((r) => r.json()).then((list) => {
   // older entries from the mirror node, below what the live stream already showed

@@ -89,7 +89,7 @@ The full flow ran on Hedera testnet on 2026-12-04, with the Base side on the mai
 | Step | On HashScan |
 |---|---|
 | Agent account (reserve, premiums in, policy writes) | [0.0.11730121](https://hashscan.io/testnet/account/0.0.11730121) |
-| Decision log: every quote, refusal, bind, rescue, payout, feedback and the swap | [topic 0.0.11730126](https://hashscan.io/testnet/topic/0.0.11730126) |
+| Decision log: every quote, refusal, bind, rescue, payout, feedback and the swap | [topic 0.0.11730126](https://hashscan.io/testnet/topic/0.0.11730126) (HashScan opens on Summary; the entries are under its Messages tab, and each entry in the console's Hedera log links to its own message transaction) |
 | Policy NFTs | [token 0.0.11730127](https://hashscan.io/testnet/token/0.0.11730127) |
 | Loan cover: premium paid over x402 (Blocky402 as facilitator) | [premium](https://hashscan.io/testnet/transaction/0.0.7162784-1796396571-724924525), [policy written](https://hashscan.io/testnet/transaction/0x4c317057f3574e570ae1e59896ceaaf3ce80de18bacf13bad814c0fca878729b), [NFT to the buyer](https://hashscan.io/testnet/transaction/0.0.11730121-1796396585-425965495) |
 | Borrower's ERC-8004 feedback after the rescue (net saving $18,913) | [feedback](https://hashscan.io/testnet/transaction/0x18e39532f469ef9be4087c0767dcf8434e6b840c38669b0835c0862a0dcd0e53) |
@@ -164,7 +164,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | `src/underwriter/bind.ts` | HTS mint, `CoverFactory.write`, HCS log |
 | `src/x402/index.ts` | x402 gate (verify → bind → settle) and the buyers' paying fetch, with the official `@x402/hedera` scheme |
 | `src/keeper/` | Base fork, real Chainlink rounds of 2026-12-03, rescue planning on Uniswap QuoterV2, depeg claim replay |
-| `src/server/main.ts`, `src/console/index.html` | API and the console (SSE): Ask, Loan rescue, Ten buyers, Depeg claim, and the HCS log |
+| `src/server/main.ts`, `src/console/index.html` | API and the console (SSE): Ask, Loan rescue, Ten buyers, Depeg claim, All requests, and the HCS log (it folds away with its Hide button or `?log=hidden`, for recording) |
 | `src/human/` | The person flow: rate limits (`limits.ts`), account readiness from the mirror node (`account.ts`), the plain-transfer fallback with refunds (`transfer.ts`), the local test wallet (`devwallet.ts`), and the end-to-end self-test (`selftest.ts`) |
 | `src/wallet/` | The page's wallet code (`browser.ts`): WalletConnect to Hedera wallets, the one-node x402 transfer, token association. `bundle.ts` builds it with esbuild when the server starts. |
 | `src/demo/` | Buyer agents and their requests |
