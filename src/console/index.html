@@ -410,7 +410,7 @@ function advance(L, e) {
   if (e.kind === "bind" && t.includes("sent to")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "bound") { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; L.policy = e.detail; }
   if (e.kind === "buyer" && t.includes("walks away")) L.walked = true;
-  if (e.kind === "buyer" && t.includes(": already covered by #")) { L.covered = Number(t.match(/already covered by #(\d+)/)[1]); L.error = null; }
+  if (e.kind === "buyer" && t.includes(": already covered by #")) { L.covered = Number(t.match(/already covered by #(\d+)/)[1]); L.coveredPolicy = e.detail?.policy ?? null; L.error = null; }
   if (e.kind === "buyer" && t.includes("holds policy")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "error") L.error = t;
 }
@@ -518,6 +518,8 @@ function renderLoanMap() {
   const el = $("loanMap"); mapHeader(el, "outcome");
   const L = laneOf("btc-borrower");
   el.innerHTML += mapRow("BTC borrower's agent", "17.3 cbBTC against 758k USDC", L);
+  const cp = L.covered && !L.quote ? L.coveredPolicy : null;
+  if (cp) el.innerHTML += `<div class="paystrip pays"><b>Holds</b><span class="on">policy #${cp.serial}: ${usd(cp.coverUsd)} of loan cover until ${esc(String(cp.endsAt).slice(0, 10))}, bought for ${usd(cp.premiumUsd)}. One loss gets one policy, so the agent does not buy again; the replay rescues under #${cp.serial}.</span></div>`;
   if (L.quote?.paysWhen && L.verdict !== "refuse") el.innerHTML += `<div class="paystrip pays"><b>Pays</b><span class="on">${esc(L.quote.paysWhen)}</span></div>`;
   const p = L.pay;
   if (p) {
