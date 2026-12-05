@@ -175,7 +175,7 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
 .qr img{background:#fff;border-radius:10px;padding:6px;width:220px;height:220px}
 @media(max-width:1280px){.chip.rep{display:none}}
 @media(max-width:1100px){.app{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--edge)}.stage{overflow:visible}.app{height:auto}}
-@media(max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 16px}.chips{margin-left:0;justify-content:flex-start}.stage{padding:14px 16px}.cols,.split{grid-template-columns:1fr}.lineband{height:190px}.map{grid-template-columns:110px repeat(11,minmax(0,1fr)) 0}.map .hd:not(.grp){font-size:0}.map .out{display:none}.ask{flex-direction:column}.ask .go{flex-direction:row;align-items:center}}
+@media(max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 16px}.chips{margin-left:0;justify-content:flex-start}.stage{padding:14px 16px}.cols,.split{grid-template-columns:1fr}.lineband{height:190px}.map{grid-template-columns:110px repeat(11,minmax(0,1fr)) 0}.map .hd:not(.grp){font-size:0}.map .out{visibility:hidden;overflow:hidden;padding:0;height:0;font-size:0}.ask{flex-direction:column}.ask .go{flex-direction:row;align-items:center}}
 @media(prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
 </style>
 </head>
@@ -347,14 +347,17 @@ function drawLine(L) {
     const fill = dead || (!L && i > 0) ? css("--faint") : fail ? css("--red-ink") : css("--ink");
     lines.forEach((ln, k) => { o += `<text x="${x}" y="${below ? y + 40 + k * 17 : y - 26 - (lines.length - 1 - k) * 17}" text-anchor="middle" font-size="14.5" font-weight="${here || fail ? 800 : 600}" fill="${fill}">${esc(ln)}</text>`; });
   });
-  if (L && !narrow) {
-    let msg = "", col = css("--dim"), at = xs[Math.min(L.at, 10)];
+  if (L) {
+    let msg = "", col = css("--dim"), at = narrow ? W / 2 : xs[Math.min(L.at, 10)];
     if (refused) { const c = L.quote?.checks?.find((c) => !c.pass); msg = c ? c.why : "refused"; col = css("--red-ink"); }
     else if (L.error) { msg = L.error; col = css("--red-ink"); }
     else if (busy) msg = L.at === 0 ? "the model is reading your words" : L.at < 8 ? "checking and researching" : "pricing";
     else if (L.verdict === "quote") msg = "waiting for your payment";
     else if (L.verdict === "bound") msg = "in your wallet";
-    if (msg) { const short = msg.length > 70 ? msg.slice(0, 68) + "…" : msg; const anchor = at < W * .25 ? "start" : at > W * .75 ? "end" : "middle"; o += `<text x="${anchor === "start" ? Math.max(at - 20, 4) : anchor === "end" ? Math.min(at + 20, W - 4) : at}" y="${y + 86}" text-anchor="${anchor}" font-size="13.5" fill="${col}">${esc(short)}</text>`; }
+    if (narrow && L.at > 0 && !refused) msg = `${STATIONS[Math.min(L.at, 10)].n}: ${msg}`;
+    if (refused && narrow) msg = `Stopped at ${STATIONS[L.at].n.toLowerCase()}`;
+    const max = narrow ? 52 : 70;
+    if (msg) { const short = msg.length > max ? msg.slice(0, max - 2) + "…" : msg; const anchor = at < W * .25 ? "start" : at > W * .75 ? "end" : "middle"; o += `<text x="${anchor === "start" ? Math.max(at - 20, 4) : anchor === "end" ? Math.min(at + 20, W - 4) : at}" y="${y + 86}" text-anchor="${anchor}" font-size="13.5" fill="${col}">${esc(short)}</text>`; }
   }
   s.innerHTML = o;
 }
