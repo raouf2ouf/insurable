@@ -81,8 +81,10 @@ async function startNode() {
   fixSubnetClash();
   mkdirSync(WORKDIR, { recursive: true });
   log("starting the Hedera local node (first start pulls images and takes a few minutes)…");
-  if (hedera(["start", "-d", "--workdir", WORKDIR]) !== 0) throw new Error("hedera start failed");
-  if (!(await up(`${MIRROR}/network/nodes`, 90))) throw new Error("mirror node did not come up; see the hedera start output above");
+  // `hedera start` can give up on port 50211 while the containers are still booting; the node then comes up anyway
+  const started = hedera(["start", "-d", "--workdir", WORKDIR]) === 0;
+  if (!started) log("hedera start reported a failure; waiting to see whether the node comes up anyway…");
+  if (!(await up(`${MIRROR}/network/nodes`, started ? 90 : 180))) throw new Error("mirror node did not come up; see the hedera start output above");
   log("Hedera local node up: relay :7546, mirror :5551, explorer http://localhost:8090");
 }
 
