@@ -19,15 +19,18 @@
     "saucer:check": "tsx src/hedera/saucerswap-check.ts",
     "reserve:swap": "tsx src/hedera/reserve-swap.ts",
     "demo": "tsx src/demo/up.ts",
-    "demo:down": "tsx src/demo/up.ts --down"
+    "demo:down": "tsx src/demo/up.ts --down",
+    "selftest:person": "tsx src/human/selftest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@hiero-ledger/proto": "2.32.1",
     "@hiero-ledger/sdk": "^2.91.0",
     "@walletconnect/sign-client": "2.26.1",
     "@x402/core": "^2.33.0",
     "@x402/fetch": "^2.33.0",
     "@x402/hedera": "^2.33.0",
+    "buffer": "6.0.3",
     "esbuild": "0.28.2",
     "qrcode": "1.5.4",
     "viem": "^2.58.8",
