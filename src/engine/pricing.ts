@@ -1,5 +1,6 @@
 // The price: a floor computed by code from the data, times a loading the model picks within bounds code enforces.
 import type { Backtest } from "./backtest.js";
+import type { Check } from "./checks.js";
 
 export const LOADING_MIN = 1.2;
 export const LOADING_MAX = 3.0;
@@ -29,6 +30,18 @@ export function clampLoading(x: number, composed: boolean): { loading: number; c
   const lo = composed ? COMPOSED_LOADING_MIN : LOADING_MIN;
   const loading = Math.min(LOADING_MAX, Math.max(lo, x));
   return { loading, clamped: loading !== x };
+}
+
+/** Above this share of the cover, a policy is a prepaid payout, not insurance: refuse and offer a strike further away. */
+export const MAX_PREMIUM_SHARE = 0.25;
+
+/** The check after pricing: the premium (floor × the clamped loading) may be at most 25% of the cover written. */
+export function priceCheck(premiumUsd: number, coverUsd: number): Check {
+  const name = "price at most 25% of cover";
+  const share = premiumUsd / coverUsd;
+  return share > MAX_PREMIUM_SHARE
+    ? { name, pass: false, by: "code", why: `price over 25% of cover: ${usd(premiumUsd)} for ${usd(coverUsd)} (${pct(share)}); the trigger is too likely to hit, so a strike further from today or a shorter term is needed` }
+    : { name, pass: true, by: "code", why: `${usd(premiumUsd)} for ${usd(coverUsd)} is ${pct(share)} of cover` };
 }
 
 export const pct = (x: number) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;

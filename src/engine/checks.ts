@@ -4,7 +4,7 @@ import { CHAINLINK_FEEDS, FEEDS, METRIC_SOURCES } from "./recipe.js";
 
 export type CheckName =
   | "measurable trigger" | "buyer does not control it" | "data to price it" | "loss can be valued" | "independent reading" | "capacity"
-  | "not already triggered";
+  | "not already triggered" | "price at most 25% of cover";
 
 /** Cover is for what has not happened yet: if today's reading is already past the threshold, there is nothing to insure. */
 export function notYetTriggered(r: Recipe, current: number | null): Check {

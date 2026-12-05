@@ -7,7 +7,7 @@ import { CHAINLINK_FEEDS, COMPOSED_SEED_CAP_USD, FEEDS, recipeId, reviewedMatch,
 import { chainlinkStaleness } from "../data/chainlink.js";
 import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
 import { dataExists, independentReading, lossValued, measurable, notControlled, notYetTriggered, type Check } from "../engine/checks.js";
-import { clampLoading, floorRate, pct, usd, type Floor } from "../engine/pricing.js";
+import { clampLoading, floorRate, pct, priceCheck, usd, type Floor } from "../engine/pricing.js";
 import { capacity, recipeCapUsd, type CapacityResult } from "../engine/capacity.js";
 import { binance, dvol, ecbFx, llamaPool, morphoUtilization } from "../data/sources.js";
 import type { Receipt, Series } from "../data/series.js";
@@ -164,22 +164,34 @@ export async function underwrite(buyer: string, request: string, context: Record
     d.model.ms += lp.ms;
     const { loading, clamped } = clampLoading(lp.value.loading, d.composed);
     d.loading = { ...lp.value, applied: loading, clamped };
-    d.premiumUsd = Math.max(1, d.coverUsd! * floor.rate * loading);
-    d.verdict = "quote";
     step("model", `loading ×${loading.toFixed(2)}${clamped ? ` (model said ×${lp.value.loading}, clamped by code)` : ""}`, d.loading);
-    step("decision", `QUOTE: cover ${usd(d.coverUsd!)} for ${usd(d.premiumUsd)} (${pct(d.premiumUsd / d.coverUsd!)}), ${r.termDays} days`);
-  } else {
+    const premiumUsd = Math.max(1, d.coverUsd! * floor.rate * loading);
+    // 6. the price itself: above 25% of cover it is a prepaid payout, not insurance
+    const pc = priceCheck(premiumUsd, d.coverUsd!);
+    checks.push(pc);
+    step("check", `${pc.pass ? "pass" : "FAIL"}: ${pc.name}`, pc);
+    if (pc.pass) {
+      d.premiumUsd = premiumUsd;
+      d.verdict = "quote";
+      step("decision", `QUOTE: cover ${usd(d.coverUsd!)} for ${usd(d.premiumUsd)} (${pct(d.premiumUsd / d.coverUsd!)}), ${r.termDays} days`);
+    }
+  }
+  if (d.verdict !== "quote") {
     const failed = checks.filter((c) => !c.pass);
     const coverable = await coverableNow();
+    // a refusal on price comes with what was priced, so the counter-offer can move the strike away from today's reading
+    const priced = failed.some((c) => c.name === "price at most 25% of cover") && r && bt
+      ? { trigger: r.trigger, condition: r.condition, termDays: r.termDays, backtest: { windows: bt.windows, hits: bt.hits }, floorRate: d.floor?.rate, loading: d.loading?.applied }
+      : undefined;
     const co = await ask({
       purpose: "counter-offer", system: COUNTER_SYSTEM, schema: CounterOffer,
-      prompt: JSON.stringify({ request, failed, summary: it.summary, coverable }),
+      prompt: JSON.stringify({ request, failed, summary: it.summary, coverable, priced }),
     });
     d.model.calls++;
     d.model.ms += co.ms;
     d.counter = clampCounter(co.value, coverable.maxCoverUsd);
     if (d.counter.clampedFromUsd) step("price", `counter-offer cut by code from ${usd(d.counter.clampedFromUsd)} to ${d.counter.alternativeCoverUsd ? usd(d.counter.alternativeCoverUsd) : "nothing"}: what the book can write today`);
-    d.backtest = bt;
+    d.backtest ??= bt;
     step("decision", `REFUSED: ${failed.map((c) => c.name).join(", ") || "no data"}`, co.value);
   }
   return d;
