@@ -16,9 +16,9 @@ function localOnly() {
 }
 
 /** The test wallet's account, created on first use with 50 HBAR and no automatic associations. */
-export async function devWallet(): Promise<{ id: string; evm: string }> {
+export async function devWallet(fresh = false): Promise<{ id: string; evm: string }> {
   localOnly();
-  if (wallet) return { id: wallet.id, evm: wallet.evm };
+  if (wallet && !fresh) return { id: wallet.id, evm: wallet.evm };
   const key = PrivateKey.generateECDSA();
   const op = clientFor(LOCAL_OPERATOR.id, LOCAL_OPERATOR.key);
   try {

@@ -31,7 +31,7 @@ async function main() {
   const state = await get<{ hedera: { policyToken: string }; person: { nodeAccountId: string } }>("/api/state");
   const token = state.hedera.policyToken;
   const node = state.person.nodeAccountId;
-  const w = await testWallet();
+  const w = await testWallet(true);
   console.log(`test wallet ${w.account}, policy token ${token}`);
 
   // the mirror node trails consensus by a few seconds: wait until it knows the new account

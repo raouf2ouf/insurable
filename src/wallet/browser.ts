@@ -122,8 +122,9 @@ export async function plainTransfer(quote: string, account: string) {
 
 // ---------------------------------------------------------------- the local test wallet (local node only)
 
-export async function testWallet(): Promise<Wallet> {
-  const r = await fetch(`${BASE}/api/dev/wallet`);
+/** The local test wallet; `fresh` makes a new account (no token links yet) instead of reusing this server's last one. */
+export async function testWallet(fresh = false): Promise<Wallet> {
+  const r = await fetch(`${BASE}/api/dev/wallet${fresh ? "?fresh" : ""}`);
   if (!r.ok) throw new Error((await r.json()).error);
   const { id } = await r.json();
   const post = async (p: string, body: unknown) => {
