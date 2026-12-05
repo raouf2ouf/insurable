@@ -566,7 +566,9 @@ function onHcs(e) {
 async function loadState() {
   try { state = await (await fetch("/api/state")).json(); } catch { return; }
   const i = state.identity, t = i?.reputation?.tags || {};
-  const rep = [t["claim-paid"] ? `${t["claim-paid"].count} claim paid` : "", t["net-saving-usd"] ? `saved a borrower ${usd(t["net-saving-usd"].mean)}` : ""].filter(Boolean).join(", ") || "no feedback yet";
+  // read from the registry on every load (and after every feedback): counts, and the latest rescue's measured saving
+  const ns = t["net-saving-usd"], cp = t["claim-paid"];
+  const rep = [cp ? `${cp.count} claim${cp.count === 1 ? "" : "s"} paid` : "", ns ? `latest rescue saved a borrower ${usd(ns.last)}${ns.count > 1 ? ` (${ns.count} rescues rated, mean ${usd(ns.mean)})` : ""}` : ""].filter(Boolean).join(", ") || "no feedback yet";
   $("chips").innerHTML = `<span class="chip" title="reserve ${state.reserve.hbar.toFixed(0)} HBAR (${scaled(state.reserve.hbar)})">Hedera ${state.network === "local" ? "local node" : "testnet"}</span>` +
     (i ? `<span class="chip rep"><a href="${esc(i.links.identity)}" target="_blank" rel="noopener">ERC-8004 agent #${i.agentId}</a> · ${esc(rep)}</span>` : "");
   $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener">topic ${esc(state.hedera.topic)}</a>`;
@@ -941,7 +943,7 @@ document.addEventListener("focusout", () => { $("tip").style.display = "none"; }
 // ------------------------------------------------------------ events
 function onEvent(e) {
   if (e.kind === "hcs") { if (ledgerOpen()) scheduleLedger(4000); return onHcs(e); }
-  if (e.kind === "reputation") loadState();
+  if (e.kind === "reputation") { loadState(); setTimeout(loadState, 5000); } // again after the relay has caught up
   if (e.lane === "keeper" || e.lane === "book" || e.lane === "server") return onKeeper(e);
   const L = laneOf(e.lane);
   advance(L, e);

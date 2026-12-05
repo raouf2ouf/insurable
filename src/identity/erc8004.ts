@@ -98,19 +98,31 @@ export async function giveFeedback(buyer: string, f: FeedbackInput): Promise<{ h
   return { hash: h, index: Number(ev?.args.feedbackIndex ?? 0), file };
 }
 
-/** On-chain reputation read back from the registry: count per tag and the mean value. */
-export async function reputation(): Promise<{ clients: number; tags: Record<string, { count: number; mean: number }> } | null> {
+/**
+ * On-chain reputation read back from the registry: per tag, the count, the mean (getSummary) and the latest value (the last
+ * unrevoked feedback with that tag, read with readFeedback). Read fresh each time: the header chip never shows a cached number.
+ */
+export async function reputation(): Promise<{ clients: number; tags: Record<string, { count: number; mean: number; last: number }> } | null> {
   const dep = loadDeployment();
   if (!dep.identity) return null;
   const { pub } = hederaClients(party("agent").key as Hex);
   const rep = artifact("ReputationRegistry");
+  const at = dep.identity.reputationRegistry;
   const id = BigInt(dep.identity.agentId);
-  const clients = (await pub.readContract({ address: dep.identity.reputationRegistry, abi: rep.abi, functionName: "getClients", args: [id] })) as Hex[];
-  const tags: Record<string, { count: number; mean: number }> = {};
+  const clients = (await pub.readContract({ address: at, abi: rep.abi, functionName: "getClients", args: [id] })) as Hex[];
+  const tags: Record<string, { count: number; mean: number; last: number }> = {};
   if (clients.length === 0) return { clients: 0, tags };
+  const last: Record<string, number> = {};
+  for (const c of clients) {
+    const n = Number(await pub.readContract({ address: at, abi: rep.abi, functionName: "getLastIndex", args: [id, c] }));
+    for (let i = 1; i <= n; i++) {
+      const [value, decimals, tag1, , revoked] = (await pub.readContract({ address: at, abi: rep.abi, functionName: "readFeedback", args: [id, c, BigInt(i)] })) as [bigint, number, string, string, boolean];
+      if (!revoked) last[tag1] = Number(value) / 10 ** decimals;
+    }
+  }
   for (const t of ["claim-paid", "net-saving-usd"]) {
-    const [n, mean] = (await pub.readContract({ address: dep.identity.reputationRegistry, abi: rep.abi, functionName: "getSummary", args: [id, clients, t, ""] })) as [bigint, bigint, number];
-    if (n > 0n) tags[t] = { count: Number(n), mean: Number(mean) / 1e18 };
+    const [n, mean] = (await pub.readContract({ address: at, abi: rep.abi, functionName: "getSummary", args: [id, clients, t, ""] })) as [bigint, bigint, number];
+    if (n > 0n) tags[t] = { count: Number(n), mean: Number(mean) / 1e18, last: last[t] ?? Number(mean) / 1e18 };
   }
   return { clients: clients.length, tags };
 }
