@@ -76,7 +76,7 @@ Every number comes from the HCS decision log, read from the mirror node, joined 
 - **person**: someone asking from the Ask tab;
 - **outside agent**: anything else that calls `POST /api/quote`, whatever handle it sends.
 
-The request words are **not** put on HCS: a stranger's free text does not belong on a public, permanent log. They are kept in `.state/requests-<network>.json`, beside the book. Requests decided before that store existed show "words not stored", except our demo agents, whose standing request is shown and marked as such.
+The request words are **not** put on HCS: a stranger's free text does not belong on a public, permanent log. They are kept in `.state/requests-<network>.json`, beside the book. Requests decided before that store existed take one compact line: "words not stored", except for our demo agents, whose standing request is shown in full on hover. Rows whose words were stored lead. Capacity rows carry the family's name (for example "Morpho cbBTC/USDC (Base) loans"); the raw market or pool id is in the tooltip.
 
 | On testnet: 14 decisions from the HCS log | On the local node: an outside agent's request on the line, live |
 |---|---|
