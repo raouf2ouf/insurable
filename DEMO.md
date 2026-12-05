@@ -1,4 +1,4 @@
-# Insurable: demo script (about 4:15, Raouf's voice)
+# Insurable: demo script (about 4:25, Raouf's voice)
 
 Pitch line (say it at 0:00 over the Ask tab, and again at the end): "Insurable: tell it what you are afraid of losing, and it tells you whether that is insurable, at what price, or why not."
 
@@ -30,6 +30,7 @@ Before recording:
 | 3:05 | Red stops: the startup, the token project, the hot wallet at **Trigger**; the farm co-op at **Not theirs**. Point at one card's "Can write instead". | "Startup failing: no trigger anyone can read. Rain from the co-op's own gauge: the buyer would judge their own payout. Refused, each with the check named." |
 | 3:25 | Green rows: payroll, lender, staker at $2,500; the DAO at $100,000 of the $200,000 it asked. The market maker stops red at **Priced**: "price over 25% of cover". The vault's risk agent "walked away". | "These products it had never seen. It builds them from the same parts and writes them small, $2,500 each, growing only with a clean record on Hedera. The DAO asked for more than the book allows; code cut it. The market maker's crash is so likely that the premium would be most of the payout: that is not insurance, and code refuses it. One buyer says no to the price. That's fine." |
 | 3:45 | **Depeg claim** tab. Click **Replay the SVB weekend**. Average reading, then **Paid by the policy contract**. | "Claims: the DAO's policy reads signed prices from the SVB weekend, checks the average itself, and pays. No model decides a payout." |
-| 4:00 | The Hedera log column, scrolled. | "Every quote, refusal, payment, policy, rescue and payout is on Hedera. Twelve thousand instead of thirty-three. That's Insurable." |
+| 3:55 | **All requests** tab. Every row from the last four minutes is there, ours labelled "ours", mine as "person" with my account; the refusal bars show where they stopped. | "Everything it was asked, by our agents, by me, or by anyone else, with where each stopped and what it earned. Read from the Hedera log, not from memory." |
+| 4:05 | The Hedera log column, scrolled. | "Every quote, refusal, payment, policy, rescue and payout is on Hedera. Twelve thousand instead of thirty-three. That's Insurable." |
 
 Say "replayed", "fork" and, on the local cut, "test wallet" out loud. Never say "live mainnet". Pyth readings come from MockPyth (say "Pyth-shaped readings" if asked). The same agent flow ran on Hedera testnet on 2026-12-04; for public proof, cut to its HashScan pages (README, "On Hedera testnet").

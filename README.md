@@ -59,6 +59,29 @@ On the local node no real wallet can connect, so the page offers a **local test 
 | **Ten buyers** on the same line | **Loan rescue**: −$12,139 instead of −$33,234 | **Depeg claim** paid by the contract |
 | ![](docs/screenshots/board.png) | ![](docs/screenshots/loan-rescue.png) | ![](docs/screenshots/depeg-claim.png) |
 
+### All requests
+
+The **All requests** tab lists every request the agent has decided, from our demo agents, from people and from outside agents. Each row gives who asked (the agent's name, or the wallet account), their words, a mini line showing the checks it passed and where it stopped, the outcome (refused with the check named, quoted but not bought, walked away, written, rescued, paid out), the cover and the premium. Above the list are the book's numbers:
+- requests decided, by who asked;
+- written against quoted, and refused;
+- refusals by the check where they stopped;
+- premiums received in HBAR;
+- cover in force and the HBAR its contracts hold;
+- claims paid and rescues;
+- capacity used per trigger family against the 40% limit, computed as the quoting code computes it;
+- the ERC-8004 reputation summary.
+
+Every number comes from the HCS decision log, read from the mirror node, joined with the book. So it survives restarts, and it counts every request, whoever sent it. The page refreshes when a new request, policy or payout lands, and a request still on the line shows live at the top. Three groups are labelled:
+- **ours**: our demo agents, which carry a per-process token, plus our own wallet-flow tests from demo buyer accounts;
+- **person**: someone asking from the Ask tab;
+- **outside agent**: anything else that calls `POST /api/quote`, whatever handle it sends.
+
+The request words are **not** put on HCS: a stranger's free text does not belong on a public, permanent log. They are kept in `.state/requests-<network>.json`, beside the book. Requests decided before that store existed show "words not stored", except our demo agents, whose standing request is shown and marked as such.
+
+| On testnet: 14 decisions from the HCS log | On the local node: an outside agent's request on the line, live |
+|---|---|
+| ![](docs/screenshots/requests-testnet.png) | ![](docs/screenshots/requests-live.png) |
+
 ### On Hedera testnet
 
 The full flow ran on Hedera testnet on 2026-12-04, with the Base side on the mainnet fork as above:
@@ -132,6 +155,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | `contracts/src/vendor/` | `LiquidatorBase`, `MorphoLiquidator` from lw-platform (Uniswap v3/v4 hops), credited |
 | `contracts/src/erc8004/` | ERC-8004 Identity and Reputation registries, written from the draft spec |
 | `contracts/test/` | 49 tests. Unit tests: `RescueRight.t.sol` (13, two of them fuzz), `CoverPolicy.t.sol` (17), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork). Fuzz and invariant tests on the money paths: `CoverInvariants.t.sol` (pays at most once, never above cover, reserve conserved, never above recipe or family caps) and `ERC8004Invariants.t.sol` (no self-feedback under any approvals or transfers). |
+| `src/server/ledger.ts` | The All requests view: the HCS log from the mirror node joined with the book and the locally kept request words (`GET /api/ledger`) |
 | `test/pricing.test.ts` | The price rule (premium at most 25% of cover), with vitest: `npm run test:ts` |
 | `src/identity/erc8004.ts` | Registration file, registry deploy, buyer feedback, reputation reads |
 | `src/underwriter/pipeline.ts` | One request from words to decision |
@@ -188,8 +212,9 @@ Two machine quirks are handled for you:
 - The node's package is copied to the system temp folder, because Docker Desktop on macOS cannot mount folders under `~/Documents`.
 - If another Docker network already uses `172.27.0.0/16`, the node moves to `10.77.0.0/16`.
 
-The console has four tabs:
+The console has five tabs:
 - **Ask**: a person's own request.
+- **All requests**: every request decided, and the book's numbers.
 - **Loan rescue**: the loan request, then the crash replay.
 - **Ten buyers**: the board of ten requests.
 - **Depeg claim**: the depeg payout.
