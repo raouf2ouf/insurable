@@ -19,7 +19,7 @@ import { admit, left, started, finished, LIMITS } from "../human/limits.js";
 import { readiness, ACCOUNT_ID } from "../human/account.js";
 import { memoFor, nowTs, watch, type Incoming, type Watch } from "../human/transfer.js";
 import { devWallet, devSign, devAssociate, devTransfer } from "../human/devwallet.js";
-import { sendHbar } from "../hedera/client.js";
+import { sendHbar, mirror } from "../hedera/client.js";
 import { party } from "../hedera/accounts.js";
 import { agentHedera } from "../underwriter/bind.js";
 import { walletBundle } from "../wallet/bundle.js";
@@ -234,6 +234,17 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/limits") {
       return json(res, 200, { left: left(String(url.searchParams.get("session") ?? "none")), limits: LIMITS });
     }
+    if (req.method === "GET" && url.pathname === "/api/hcs/recent") {
+      // the log as the mirror node has it, so the page shows history after a server restart (the event stream starts empty)
+      type Msg = { sequence_number: number; consensus_timestamp: string; message: string; chunk_info?: { initial_transaction_id?: { account_id: string; transaction_valid_start: string } } };
+      const r = await mirror<{ messages: Msg[] }>(`/topics/${loadDeployment().topic}/messages?order=desc&limit=40`).catch(() => ({ messages: [] as Msg[] }));
+      return json(res, 200, r.messages.reverse().map((m) => {
+        let detail: Record<string, unknown> = {};
+        try { detail = JSON.parse(Buffer.from(m.message, "base64").toString("utf8")); } catch { detail = { t: "text" }; }
+        const id = m.chunk_info?.initial_transaction_id;
+        return { lane: "book", kind: "hcs", title: `HCS #${m.sequence_number}: ${detail.t}`, detail, at: Math.round(Number(m.consensus_timestamp) * 1000), link: id ? txLink(`${id.account_id}@${id.transaction_valid_start}`) : undefined };
+      }));
+    }
     const lm = url.pathname.match(/^\/api\/lane\/([\w-]+)$/);
     if (req.method === "GET" && lm) return json(res, 200, { quote: laneQuote.get(lm[1]) ?? null });
     const qm = url.pathname.match(/^\/api\/quote\/([\w-]+)$/);
@@ -315,7 +326,7 @@ const server = createServer(async (req, res) => {
     // ---------------------------------------------------------------- local node only: the test wallet (HashPack can't reach a local node)
     if (url.pathname.startsWith("/api/dev/wallet")) {
       if (config.network !== "local") return json(res, 404, { error: "the test wallet exists only on the local node" });
-      if (req.method === "GET" && url.pathname === "/api/dev/wallet") return json(res, 200, await devWallet());
+      if (req.method === "GET" && url.pathname === "/api/dev/wallet") return json(res, 200, await devWallet(url.searchParams.has("fresh")));
       const b = req.method === "POST" ? await body(req) : {};
       if (url.pathname === "/api/dev/wallet/sign") return json(res, 200, { signatureMap: await devSign(String(b.transactionBody ?? "")) });
       if (url.pathname === "/api/dev/wallet/associate") return json(res, 200, { txId: await devAssociate(loadDeployment().policyToken) });

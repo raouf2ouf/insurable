@@ -3,290 +3,765 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Insurable: console</title>
+<title>Insurable</title>
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #0d0f12; --panel: #14171c; --line: #252a33; --ink: #e8eaee; --dim: #8a93a3; --faint: #5a6270;
-    --pass: #4cc38a; --fail: #ff6b5b; --warn: #f2b84b; --hedera: #8f7cff; --base: #4b8bff; --accent: #e8eaee;
-    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-    --sans: "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--sans); }
-  a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--faint); }
-  a:hover { border-bottom-color: var(--ink); }
-  header { display: flex; align-items: baseline; gap: 18px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 15px; margin: 0; letter-spacing: .02em; font-weight: 650; }
-  header .tag { color: var(--dim); }
-  header .meta { margin-left: auto; display: flex; gap: 14px; color: var(--dim); font: 12px var(--mono); }
-  .chip { padding: 1px 7px; border: 1px solid var(--line); border-radius: 3px; }
-  .chip.hedera { color: var(--hedera); border-color: #3b3366; }
-  .chip.base { color: var(--base); border-color: #23395f; }
-  .controls { display: flex; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--line); align-items: center; }
-  button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 6px 12px; border-radius: 4px; font: 12px var(--sans); cursor: pointer; }
-  button:hover { border-color: var(--dim); }
-  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
-  .controls .note { color: var(--faint); margin-left: auto; font-size: 12px; }
-  main { display: grid; grid-template-columns: minmax(420px, 1.15fr) minmax(420px, 1.4fr) minmax(300px, .8fr); gap: 0; height: calc(100vh - 96px); }
-  section { border-right: 1px solid var(--line); overflow: auto; padding: 14px 16px; }
-  section:last-child { border-right: 0; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
-  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 12px; }
-  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; }
-  .stat .k { color: var(--dim); font-size: 11px; }
-  .stat .v { font: 600 22px var(--mono); margin-top: 2px; }
-  .stat .s { color: var(--faint); font-size: 11px; margin-top: 2px; }
-  .stat.bad .v { color: var(--fail); } .stat.good .v { color: var(--pass); }
-  svg.chart { width: 100%; height: 210px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
-  .feed { font: 12px var(--mono); }
-  .ev { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid #1a1e25; }
-  .ev .t { color: var(--faint); }
-  .ev.rescue .x, .ev.payout .x { color: var(--pass); font-weight: 600; }
-  .ev.error .x { color: var(--fail); }
-  .ev .x a { margin-left: 6px; color: var(--dim); }
-  .lane { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 12px; overflow: hidden; }
-  .lane .hd { display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-  .lane .hd .who { font-weight: 600; }
-  .lane .hd .verdict { margin-left: auto; font: 600 11px var(--mono); padding: 2px 8px; border-radius: 3px; }
-  .verdict.quote { background: #183a2a; color: var(--pass); }
-  .verdict.refuse { background: #3d1c19; color: var(--fail); }
-  .verdict.working { color: var(--warn); }
-  .lane .req { padding: 8px 12px; color: var(--dim); font-style: italic; border-bottom: 1px solid #1c2028; }
-  .lane .steps { padding: 6px 12px 10px; font: 12px var(--mono); }
-  .lane .steps div { padding: 1.5px 0; }
-  .k-check.pass::before { content: "✓ "; color: var(--pass); }
-  .k-check.fail { color: var(--fail); } .k-check.fail::before { content: "✗ "; }
-  .k-model { color: #c9b6ff; } .k-research { color: var(--dim); } .k-backtest { color: #9fd3ff; } .k-price { color: var(--warn); }
-  .k-decision { font-weight: 700; } .k-hcs a, .k-bind a, .k-x402 a { color: var(--hedera); }
-  .ev.reputation .x { color: var(--hedera); } .chip.hedera a { color: inherit; }
-  .card { margin: 8px 12px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: #101317; }
-  .card .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
-  .card .row span:first-child { color: var(--dim); }
-  .card .row span:last-child { font-family: var(--mono); text-align: right; }
-  .card .reply { color: var(--ink); line-height: 1.5; }
-  .card .alt { color: var(--pass); margin-top: 6px; }
-  .pill { font: 11px var(--mono); padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--dim); }
-  .pill.composed { color: var(--warn); border-color: #5a4520; }
-  .log .item { padding: 6px 0; border-bottom: 1px solid #1a1e25; font: 12px var(--mono); }
-  .log .item .n { color: var(--hedera); }
-  .log .item .d { color: var(--dim); white-space: pre-wrap; word-break: break-all; font-size: 11px; }
-  .limits { font: 12px var(--mono); color: var(--dim); margin-top: 14px; }
-  .limits div { padding: 2px 0; }
-  .empty { color: var(--faint); font-style: italic; }
+/* VOICE a control room at night, legible from across a room and on a 720p video
+   IDEA a transit line: every request rides the same track through the seven checks and reaches the policy or stops at the failed station
+   PICTURE the line, full width, with the request as a token; the board is ten such lines on one map
+   COLOUR night ground; blue for checks, amber for pricing, green for money and policies, red only where a request stops
+   TYPE Figtree 800 for names and figures, Figtree for text, JetBrains Mono only for ids
+   LAYOUT header with tabs and wallet; the stage on the left changes per tab; the Hedera log stays on the right */
+:root{color-scheme:dark;--bg:#0e1116;--panel:#161b23;--panel2:#1c222c;--edge:#262d38;--ink:#f2f4f7;--dim:#9aa3b2;--faint:#5d6675;--blue:#3d7bff;--amber:#ffb400;--green:#00b368;--green-ink:#5fe0a5;--red:#ff4136;--red-ink:#ff8a80;--violet:#b69cff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Figtree",system-ui,sans-serif}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.5px}
+.dim{color:var(--dim)}
+header{display:flex;align-items:center;gap:18px;height:58px;padding:0 24px;border-bottom:1px solid var(--edge)}
+.mark{font:800 22px/1 "Figtree";letter-spacing:-.02em;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.mark i{width:20px;height:20px;border-radius:50%;border:5px solid var(--green);display:block}
+nav{display:flex;gap:2px}
+nav button{font-weight:600;font-size:14px;background:none;border:0;padding:8px 14px;border-radius:999px;color:var(--dim);white-space:nowrap}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.chips{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);flex-wrap:nowrap;justify-content:flex-end;overflow:hidden}
+.chip{border:1px solid var(--edge);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.chip a{color:inherit}
+.chip.rep{color:var(--violet);border-color:#3b3366}
+.wallet{display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--edge);border-radius:999px;padding:5px 6px 5px 12px;font-size:14px;white-space:nowrap}
+.wallet .dot{width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.wallet.on .dot{background:var(--green)}
+.wallet.bad .dot{background:var(--red)}
+.wallet button{border:0;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;background:var(--ink);color:var(--bg)}
+.wallet button.ghost{background:none;color:var(--dim);font-weight:600}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:calc(100% - 58px)}
+.stage{overflow:auto;padding:16px 24px 24px}
+.side{border-left:1px solid var(--edge);overflow:auto;padding:16px 20px}
+.tab[hidden]{display:none}
+h2{font:700 15px "Figtree";margin:0 0 10px}
+h2 .dim{font-weight:500}
+/* ask */
+.ask{display:flex;gap:12px;align-items:stretch;background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px 12px 12px 18px}
+.ask textarea{flex:1;background:none;border:0;color:var(--ink);font:500 20px/1.35 "Figtree";resize:none;height:56px;padding:4px 0;outline:none}
+.ask textarea::placeholder{color:var(--faint)}
+.ask .go{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:6px}
+.ask .meta{color:var(--dim);font-size:12.5px;white-space:nowrap}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:15px;background:var(--ink);color:var(--bg);white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.green{background:var(--green);color:#04130c}
+.btn.quiet{background:var(--panel2);color:var(--ink);border:1px solid var(--edge)}
+.btn.small{padding:7px 12px;font-size:13.5px;border-radius:8px}
+.examples{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.examples button{background:none;border:1px solid var(--edge);border-radius:999px;color:var(--dim);font-size:13px;padding:4px 11px}
+.examples button:hover{color:var(--ink);border-color:var(--dim)}
+.note{color:var(--red-ink);font-size:13.5px;margin-top:8px;min-height:0}
+.lineband{position:relative;height:220px;margin:6px 0 4px}
+.lineband svg{position:absolute;inset:0;width:100%;height:100%}
+.lineband svg text{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px}
+.found{list-style:none;margin:0;padding:0}
+.found li{display:grid;grid-template-columns:14px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--edge);font-size:14.5px}
+.found li:first-child{border-top:0}
+.found .d{width:12px;height:12px;border-radius:50%;margin-top:5px;border:3px solid var(--blue)}
+.found .d.model{border-color:var(--violet)}.found .d.price,.found .d.backtest{border-color:var(--amber)}.found .d.fail,.found .d.error{border-color:var(--red)}.found .d.money{border-color:var(--green)}
+.found small{display:block;color:var(--dim);font-size:13px}
+.empty{color:var(--faint)}
+.found li.empty{display:block}
+/* ticket */
+.ticket{position:relative;background:var(--ink);color:#10151c;border-radius:14px;padding:18px 22px 16px;display:grid;gap:12px}
+.ticket .route{font:800 22px/1.15 "Figtree";letter-spacing:-.015em;text-wrap:balance}
+.ticket .sub{color:#4a5464;font-size:13px}
+.ticket .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px dashed #c9cfd8;padding-top:12px;gap:8px}
+.ticket .row small{display:block;color:#4a5464;font-size:12.5px}
+.ticket .row b{font:800 24px/1.1 "Figtree";white-space:nowrap}
+.ticket .row b em{font-style:normal;font-size:14px;font-weight:600;color:#4a5464}
+.ticket .why{font-size:13px;color:#4a5464}
+.ticket a{color:#0a4fd6}
+.pay{display:grid;gap:8px;background:#eef1f5;border-radius:10px;padding:12px 14px}
+.pay .msg{font-size:14px}
+.pay .msg b{font-weight:800}
+.pay .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pay.err{background:#fde8e6}
+.pay.ok{background:#dcf5e8}
+.spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:r 1s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes r{to{transform:rotate(360deg)}}
+.fallback{font-size:12.5px;color:#4a5464}
+.fallback button{background:none;border:0;padding:0;color:#0a4fd6;font-size:12.5px;text-decoration:underline}
+.xfer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13.5px}
+.xfer code{font-family:"JetBrains Mono",monospace;font-size:13px;overflow-wrap:anywhere;background:#fff;border-radius:4px;padding:1px 5px}
+.xfer button{background:none;border:1px solid #c9cfd8;border-radius:6px;font-size:12px;padding:2px 8px}
+.xfer input{font:16px "JetBrains Mono",monospace;padding:5px 8px;border:1px solid #c9cfd8;border-radius:6px;width:100%}
+.stopped{background:#2a1113;border:1.5px solid var(--red);border-radius:14px;padding:16px 20px;display:grid;gap:10px}
+.stopped .big{font:800 21px/1.15 "Figtree";color:var(--red-ink)}
+.stopped p{margin:0}
+.stopped .alt{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;font-size:14px}
+.stopped .alt b{color:var(--green-ink)}
+.done{display:grid;gap:4px;background:#0f2a1f;color:var(--ink);border-radius:10px;padding:12px 14px;font-size:13.5px}
+.done b{font:800 18px "Figtree";color:var(--green-ink)}
+.done .lk{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+.done .lk a{color:var(--green-ink);font-weight:700}
+.waiting{background:var(--panel);border:1px dashed var(--edge);border-radius:14px;padding:22px;color:var(--dim)}
+/* board */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar .dim{font-size:13.5px}
+.map{display:grid;grid-template-columns:200px repeat(11,minmax(0,1fr)) 170px;align-items:center;row-gap:4px}
+.map .hd{font-size:12.5px;font-weight:700;color:var(--dim);text-align:center;line-height:1.2;padding-bottom:8px;align-self:end}
+.map .hd.grp{grid-column:3/10;border-bottom:2px solid var(--edge);padding-bottom:4px;margin-bottom:6px}
+.map .who{font-weight:700;font-size:14px;line-height:1.2;padding-right:8px}
+.map .who small{display:block;font-weight:500;color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map .cell{position:relative;height:36px}
+.map .cell::before{content:"";position:absolute;left:0;right:0;top:15px;height:6px;background:#202733}
+.map .cell:first-of-type::before{left:50%}
+.map .cell.on::before{background:var(--c)}
+.map .cell.half::before{right:50%;background:var(--c)}
+.map .cell i{position:absolute;left:50%;top:18px;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--bg);border:3px solid #2a313c}
+.map .cell.on i,.map .cell.half i{border-color:var(--c)}
+.map .cell.fail i{border-color:var(--red);background:var(--red);width:18px;height:18px;margin:-9px 0 0 -9px}
+.map .cell.now i{border-color:var(--c);width:20px;height:20px;margin:-10px 0 0 -10px;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 30%,transparent)}
+.map .out{font-size:13px;font-weight:700;padding-left:10px;line-height:1.25}
+.map .out small{display:block;font-weight:500;color:var(--dim)}
+.out.q{color:var(--amber)}.out.b{color:var(--green-ink)}.out.r{color:var(--red-ink)}.out.w{color:var(--dim)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13.5px;display:grid;gap:6px}
+.card .t{font-weight:700}
+.card .q{color:var(--dim);font-style:italic}
+.card .v{font-weight:700}
+/* loan + claim */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+.fig{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px}
+.fig small{display:block;color:var(--dim);font-size:13px}
+.fig b{display:block;font:800 clamp(24px,3vw,34px)/1.1 "Figtree";margin:4px 0 2px;white-space:nowrap}
+.fig.bad b{color:var(--red-ink)}.fig.good b{color:var(--green-ink)}
+.fig span{color:var(--dim);font-size:12.5px}
+.chart{position:relative;height:300px;background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.feed{font-size:13.5px;margin-top:12px}
+.feed div{display:grid;grid-template-columns:68px 1fr;gap:10px;padding:5px 0;border-top:1px solid var(--edge)}
+.feed .t{color:var(--faint);font-family:"JetBrains Mono",monospace;font-size:12px;padding-top:2px}
+.feed .rescue,.feed .payout{color:var(--green-ink);font-weight:700}
+.feed .error{color:var(--red-ink)}
+.feed .reputation{color:var(--violet)}
+.limits{margin-top:14px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13.5px}
+.limits li{margin:2px 0}
+.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+/* log */
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;padding:8px 0;border-top:1px solid var(--edge);font-size:13.5px;align-items:baseline}
+.log li:first-child{border-top:0}
+.log .n{font:800 14px "Figtree";color:var(--dim)}
+.log .k{font-weight:700}
+.log .k.g{color:var(--green-ink)}.log .k.r{color:var(--red-ink)}.log .k.a{color:var(--amber)}.log .k.v{color:var(--violet)}
+.log .x{display:block;color:var(--dim);font-size:12.5px;overflow-wrap:anywhere}
+.log a{font-size:12.5px;font-weight:600}
+.scale{color:var(--faint);font-size:12px;margin-top:14px}
+/* wallet dialog */
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(5,8,12,.7)}
+dialog h3{font:800 20px "Figtree";margin:0 0 12px}
+.opt{display:grid;gap:2px;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;color:var(--ink);margin-bottom:8px}
+.opt b{font-size:15px}
+.opt span{color:var(--dim);font-size:13px}
+.opt:disabled{opacity:.55;cursor:default}
+.qr{display:grid;justify-items:center;gap:10px;text-align:center}
+.qr img{background:#fff;border-radius:10px;padding:6px;width:220px;height:220px}
+@media(max-width:1280px){.chip.rep{display:none}}
+@media(max-width:1100px){.app{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--edge)}.stage{overflow:visible}.app{height:auto}}
+@media(max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 16px}.chips{margin-left:0;justify-content:flex-start}.stage{padding:14px 16px}.cols,.split{grid-template-columns:1fr}.lineband{height:190px}.map{grid-template-columns:110px repeat(11,minmax(0,1fr)) 0}.map .hd:not(.grp){font-size:0}.map .out{display:none}.ask{flex-direction:column}.ask .go{flex-direction:row;align-items:center}}
+@media(prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Insurable</h1>
-  <span class="tag">Describe what you are afraid of losing. It researches the risk, then writes cover with a trigger, a price and a limit, or refuses and says which check failed.</span>
-  <div class="meta" id="meta"></div>
+  <div class="mark"><i></i>Insurable</div>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="ask">Ask</button>
+    <button role="tab" aria-selected="false" data-tab="loan">Loan rescue</button>
+    <button role="tab" aria-selected="false" data-tab="board">Ten buyers</button>
+    <button role="tab" aria-selected="false" data-tab="claim">Depeg claim</button>
+  </nav>
+  <div class="chips" id="chips"></div>
+  <div class="wallet" id="wallet"><span class="dot"></span><span id="wtext">No wallet</span><button id="wbtn">Connect wallet</button></div>
 </header>
-<div class="controls">
-  <button class="primary" onclick="post('/api/demo/buyer/btc-borrower')">1 · BTC loan (real, 2026-12-03)</button>
-  <button onclick="post('/api/demo/loan/replay')">Replay the crash</button>
-  <button onclick="post('/api/demo/board')">2 · Board: 10 requests</button>
-  <button onclick="post('/api/demo/depeg/claim')">Depeg claim (SVB replay)</button>
-  <span class="note" id="scale"></span>
+<div class="app">
+  <main class="stage">
+    <!-- ASK: a person's own request -->
+    <section class="tab" id="tab-ask">
+      <div class="ask">
+        <textarea id="q" maxlength="400" placeholder="What are you afraid of losing? Say what would trigger the payout, how much, and for how long."></textarea>
+        <div class="go"><span class="meta" id="left">free to ask</span><button class="btn" id="askBtn">Ask Insurable</button></div>
+      </div>
+      <div class="examples" id="examples">
+        <button>Pay me $1,000 if BTC/USD closes below $20,000 on any day in the next 30 days.</button>
+        <button>I keep my savings in HBAR. Pay me $2,500 if HBAR closes below $0.025 on any day in the next 30 days.</button>
+        <button>Insure my wallet against me getting phished. Up to $10,000.</button>
+      </div>
+      <div class="note" id="askNote"></div>
+      <div class="lineband"><svg id="line" role="img" aria-label="The request's path through the seven checks"></svg></div>
+      <div class="cols">
+        <section><h2>What it found <span class="dim">with sources</span></h2><ul class="found" id="found"><li class="empty">Ask something. The agent reads your words, checks them against seven rules, researches the history and prices it, or says which rule failed.</li></ul></section>
+        <section><h2>Your ticket</h2><div id="ticket"><div class="waiting">The quote or the refusal lands here. Asking is free; paying needs a Hedera testnet wallet.</div></div></section>
+      </div>
+    </section>
+    <!-- LOAN: the real Morpho loan, replayed -->
+    <section class="tab" id="tab-loan" hidden>
+      <div class="toolbar"><button class="btn" data-post="/api/demo/buyer/btc-borrower">1 · The borrower's agent asks for cover</button><button class="btn quiet" data-post="/api/demo/loan/replay">2 · Replay the crash of 2026-12-03</button><span class="dim">Morpho cbBTC/USDC loan 0x72e5…6139 on Base, LLTV 86%. Base is a fork of mainnet; the prices are the day's real Chainlink rounds.</span></div>
+      <div id="loanMap" class="map"></div>
+      <div class="split" style="margin-top:12px">
+        <div>
+          <div class="chart"><svg id="chart" role="img" aria-label="Loan-to-value during the replay"></svg></div>
+          <div class="figs">
+            <div class="fig bad"><small>What happened on mainnet</small><b>−$33,234</b><span>liquidated 12:55:28 UTC, 3h15m after crossing 80%</span></div>
+            <div class="fig good"><small>With the rescue right</small><b id="savedV">waiting</b><span id="savedS">replay the crash to measure it</span></div>
+          </div>
+        </div>
+        <div>
+          <h2>Keeper <span class="dim">no model past this point</span></h2>
+          <div class="feed" id="keeper"><div class="empty" style="display:block">The Base fork starts with the server.</div></div>
+          <ul class="limits" id="limits"></ul>
+        </div>
+      </div>
+    </section>
+    <!-- BOARD: ten buyer agents at once -->
+    <section class="tab" id="tab-board" hidden>
+      <div class="toolbar"><button class="btn" data-post="/api/demo/board">Ten buyer agents ask at once</button><span class="dim">Each is a separate agent with its own Hedera account. It pays over x402 if the price is under 10% of the cover, or walks away.</span></div>
+      <div id="boardMap" class="map"></div>
+      <div class="cards" id="cards"></div>
+    </section>
+    <!-- CLAIM: the depeg policy pays itself -->
+    <section class="tab" id="tab-claim" hidden>
+      <div class="toolbar"><button class="btn" data-post="/api/demo/depeg/claim">Replay the SVB weekend (USDC, 2023-03-11)</button><span class="dim">Needs the DAO's depeg policy from Ten buyers. Readings come from MockPyth, a contract with Pyth's interface (no Pyth key yet).</span></div>
+      <div class="figs">
+        <div class="fig"><small>Policy</small><b id="cPol">none yet</b><span id="cPolS">bound in Ten buyers</span></div>
+        <div class="fig"><small>Average of 5 readings</small><b id="cAvg">—</b><span>trigger: below 0.97</span></div>
+        <div class="fig good"><small>Paid by the policy contract</small><b id="cPaid">—</b><span id="cPaidS">no model decides a payout</span></div>
+      </div>
+      <div class="feed" id="claimFeed"></div>
+    </section>
+  </main>
+  <aside class="side">
+    <h2>Hedera log <span class="dim" id="topic"></span></h2>
+    <ul class="log" id="log"><li class="empty" style="display:block">Every quote, refusal, payment, policy, rescue and payout lands here, on HCS.</li></ul>
+    <p class="scale" id="scale"></p>
+  </aside>
 </div>
-<main>
-  <section>
-    <h2>Showcase · Morpho loan 0x72e5…6139, cbBTC/USDC on Base, LLTV 86%</h2>
-    <svg class="chart" id="chart" viewBox="0 0 600 210" preserveAspectRatio="none"></svg>
-    <div class="big">
-      <div class="stat bad"><div class="k">What happened on mainnet</div><div class="v">−$33,234</div><div class="s">liquidated 12:55:28 UTC, 3h15m after crossing 80%</div></div>
-      <div class="stat good" id="saved"><div class="k">With the rescue right</div><div class="v" id="savedV">—</div><div class="s" id="savedS">waiting for the replay</div></div>
-    </div>
-    <h2>Keeper</h2>
-    <div class="feed" id="keeper"><div class="empty">Base fork starting…</div></div>
-    <div class="limits" id="limits"></div>
-  </section>
-  <section>
-    <h2>Requests</h2>
-    <div id="lanes"><div class="empty">No requests yet.</div></div>
-  </section>
-  <section>
-    <h2>Decision log · HCS <span id="topic"></span></h2>
-    <div class="log" id="log"><div class="empty">Every quote, refusal, bind, rescue and payout lands here, on Hedera.</div></div>
-  </section>
-</main>
+<dialog id="wdlg">
+  <div id="wbody"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn quiet small" id="wclose">Close</button></div>
+</dialog>
+<script src="/wallet.js" defer></script>
 <script>
+{
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const clock = (at) => new Date(at).toTimeString().slice(0, 8);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (x) => "$" + Math.round(x).toLocaleString("en-US");
-async function post(p) { await fetch(p, { method: "POST" }); }
-const linkHtml = (l) => !l ? "" : l.startsWith("fork:") ? `<span title="${esc(l.slice(5))}">tx ${esc(l.slice(5, 15))}… (fork)</span>` : `<a href="${esc(l)}" target="_blank">explorer ↗</a>`;
+const hbar = (tb) => (Number(tb) / 1e8).toFixed(4);
+const clock = (at) => new Date(at).toTimeString().slice(0, 8);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const link = (l, label = "HashScan") => !l ? "" : l.startsWith("fork:") || l.startsWith("local-fork:") ? `<span class="dim" title="${esc(l)}">Base fork</span>` : `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+const postJson = async (p, b) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b ?? {}) }); return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) }; };
+let state = null;
 
-// ---------------------------------------------------------------- state
-// ERC-8004: the agent's on-chain identity and what buyers have recorded about it in the Reputation Registry
-function identityChip(i) {
-  if (!i) return "";
-  const t = i.reputation?.tags || {};
-  const parts = [];
-  if (t["claim-paid"]) parts.push(`${t["claim-paid"].count} claim paid`);
-  if (t["net-saving-usd"]) parts.push(`saved a borrower ${usd(t["net-saving-usd"].mean)}`);
-  const rep = parts.length ? parts.join(" · ") : "no feedback yet";
-  return `<span class="chip hedera" title="${esc(i.agentRegistry)}"><a href="${esc(i.links.identity)}" target="_blank">ERC-8004 agent #${i.agentId}</a> · <a href="${esc(i.links.reputation)}" target="_blank">${esc(rep)}</a></span>`;
-}
-async function loadState() {
-  const s = await (await fetch("/api/state")).json();
-  $("meta").innerHTML = `<span class="chip hedera">Hedera ${s.network === "local" ? "local node" : "testnet"}</span><span class="chip base">Base ${s.network === "local" ? "mainnet fork" : "Sepolia"}</span><span>reserve ${s.reserve.hbar.toFixed(0)} HBAR</span><span>model ${esc(s.model)}</span>${identityChip(s.identity)}`;
-  $("topic").innerHTML = `<a href="${esc(s.hedera.topicLink)}" target="_blank">${esc(s.hedera.topic)}</a>`;
-  $("scale").textContent = `Play money: $1 of cover is reserved as ${s.moneyScale} USD of HBAR. Prices, history and loans are real.`;
-  $("limits").innerHTML = `<h2 style="margin-top:12px">Limits (code, not the model)</h2>
-    <div>rescue: act at ≥80% LTV only · end between 68% and 76% · fee ≤0.5% · sale within 3% of the oracle</div>
-    <div>policies: one reviewed template · each holds its whole cap · ≤40% of reserve per trigger family</div>
-    <div>new products start at $2,500 per policy, ×2 per clean settlement on HCS</div>
-    <div>loading: model picks 1.2–3.0× (≥1.5× for new products), code clamps</div>`;
-}
-
-// ---------------------------------------------------------------- chart
-const ticks = [];
-function drawChart() {
-  const W = 600, H = 210, padL = 34, padB = 18, padT = 10;
-  const lo = 66, hi = 90;
-  const y = (v) => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo));
-  const tMin = 1796290698, tMax = 1796302526; // 09:38:18 .. 12:55:26 UTC
-  const x = (t) => padL + (W - padL - 8) * ((t - tMin) / (tMax - tMin));
-  let s = "";
-  for (const [v, c, lab] of [[86, "#ff6b5b", "86% liquidation"], [80, "#f2b84b", "80% rescue trigger"], [70, "#4cc38a", "70% target"]]) {
-    s += `<line x1="${padL}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="4 4" stroke-width="1" opacity=".7"/>`;
-    s += `<text x="${W - 10}" y="${y(v) - 3}" fill="${c}" font-size="10" text-anchor="end" font-family="monospace">${lab}</text>`;
-  }
-  for (const v of [70, 75, 80, 85, 90]) s += `<text x="4" y="${y(v) + 3}" fill="#5a6270" font-size="10" font-family="monospace">${v}%</text>`;
-  for (const [t, lab] of [[1796290698, "09:38"], [1796294400, "10:40"], [1796298000, "11:40"], [1796302526, "12:55"]]) s += `<text x="${x(t)}" y="${H - 4}" fill="#5a6270" font-size="10" font-family="monospace" text-anchor="middle">${lab}</text>`;
-  // the real, unrescued loan: LTV follows the price with the original debt
-  if (ticks.length) {
-    const first = ticks[0];
-    const real = ticks.map((p) => `${x(p.t)},${y(Math.min(hi, first.ltv0 * first.btc0 / p.btc))}`).join(" ");
-    s += `<polyline points="${real}" fill="none" stroke="#ff6b5b" stroke-width="1.5" opacity=".55"/>`;
-    const ours = ticks.map((p) => `${x(p.t)},${y(Math.min(hi, p.ltv))}`).join(" ");
-    s += `<polyline points="${ours}" fill="none" stroke="#e8eaee" stroke-width="2"/>`;
-    const last = ticks[ticks.length - 1];
-    s += `<circle cx="${x(last.t)}" cy="${y(Math.min(hi, last.ltv))}" r="3.5" fill="#e8eaee"/>`;
-    s += `<text x="${padL + 6}" y="${padT + 12}" fill="#e8eaee" font-size="11" font-family="monospace">BTC $${Math.round(last.btc).toLocaleString("en-US")} · LTV ${last.ltv.toFixed(2)}%</text>`;
-    s += `<text x="${padL + 6}" y="${padT + 26}" fill="#ff6b5b" font-size="10" font-family="monospace" opacity=".8">red: the same loan without the rescue</text>`;
-  }
-  $("chart").innerHTML = s;
-}
-drawChart();
-
-// ---------------------------------------------------------------- lanes
+// ------------------------------------------------------------ stations
+const STATIONS = [
+  { n: "Your words", s: "Words", c: "--ink" },
+  { n: "Measurable trigger", s: "Trigger", c: "--blue", check: "measurable trigger" },
+  { n: "Buyer doesn't control it", s: "Not theirs", c: "--blue", check: "buyer does not control it" },
+  { n: "Loss can be valued", s: "Valued", c: "--blue", check: "loss can be valued" },
+  { n: "Independent reading", s: "Oracle", c: "--blue", check: "independent reading" },
+  { n: "Data to price it", s: "Data", c: "--blue", check: "data to price it" },
+  { n: "Not already triggered", s: "Not yet hit", c: "--blue", check: "not already triggered" },
+  { n: "Capacity", s: "Capacity", c: "--blue", check: "capacity" },
+  { n: "Priced", s: "Priced", c: "--amber" },
+  { n: "Paid", s: "Paid", c: "--green" },
+  { n: "Policy NFT", s: "NFT", c: "--green" },
+];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const newLane = () => ({ st: Array(11).fill("todo"), at: 0, verdict: null, failed: [], walked: false, error: null, req: "", events: [], quote: null, policy: null });
 const lanes = new Map();
-function lane(handle) {
-  if (lanes.has(handle)) return lanes.get(handle);
-  if (lanes.size === 0) $("lanes").innerHTML = "";
-  const el = document.createElement("div");
-  el.className = "lane";
-  el.innerHTML = `<div class="hd"><span class="who">${esc(handle)}</span><span class="pill" data-product></span><span class="verdict working">working…</span></div><div class="req"></div><div class="steps"></div><div data-card></div>`;
-  $("lanes").prepend(el);
-  lanes.set(handle, el);
-  return el;
-}
+function laneOf(id) { if (!lanes.has(id)) lanes.set(id, newLane()); return lanes.get(id); }
 
-function card(d) {
-  if (d.verdict === "quote") {
-    const bt = d.backtest;
-    return `<div class="card">
-      <div class="row"><span>trigger</span><span>${esc(d.checks.find((c) => c.name === "measurable trigger")?.why)}</span></div>
-      <div class="row"><span>cover</span><span>${usd(d.coverUsd)}${d.requestedCoverUsd > d.coverUsd ? ` of ${usd(d.requestedCoverUsd)} asked` : ""} · ${d.recipe.termDays} days</span></div>
-      <div class="row"><span>history</span><span>${bt ? `${bt.hits} of ${bt.windows.toLocaleString("en-US")} windows paid, ${bt.from} → ${bt.to}` : ""}</span></div>
-      <div class="row"><span>floor (code)</span><span>${(d.floor.rate * 100).toFixed(2)}%</span></div>
-      <div class="row"><span>loading (model)</span><span>×${d.loading.applied.toFixed(2)}${d.loading.clamped ? " (clamped)" : ""}</span></div>
-      <div class="row"><span><b>premium</b></span><span><b>${usd(d.premiumUsd)}</b> (${(d.premiumUsd / d.coverUsd * 100).toFixed(2)}%)</span></div>
-      ${d.loan ? `<div class="row"><span>rescue right</span><span>0.5% of debt repaid, only if used · P(used) ${(d.loan.pRescue * 100).toFixed(0)}%</span></div>` : ""}
-      <div class="row"><span>why this loading</span><span style="font-family:var(--sans);text-align:left;max-width:70%">${esc(d.loading.note)}</span></div>
-    </div>`;
+function advance(L, e) {
+  const t = e.title || "";
+  if (e.kind === "buyer" && (t.includes(" asks: ") || t.startsWith("you ask: "))) { const fresh = newLane(); fresh.req = e.detail?.request ?? t.split(/ asks: | ask: /)[1]?.replace(/^"|"$/g, ""); Object.assign(L, fresh); L.st[0] = "now"; return; }
+  if (e.kind === "model" && L.st[0] !== "pass") { L.st[0] = "pass"; L.at = 1; }
+  if (e.kind === "check") {
+    const name = (e.detail?.name) || t.replace(/^(pass|FAIL): /, "");
+    const i = STATIONS.findIndex((s) => s.check === name);
+    if (i > 0) { L.st[0] = "pass"; L.st[i] = t.startsWith("pass") ? "pass" : "fail"; if (L.st[i] === "fail") L.failed.push(i); L.at = Math.max(L.at, i); }
   }
-  return `<div class="card"><div class="reply">${esc(d.counter?.reply)}</div>${d.counter?.alternative ? `<div class="alt">→ ${esc(d.counter.alternative)}</div>` : ""}</div>`;
+  if (e.kind === "decision" && t.startsWith("QUOTE")) { for (let i = 0; i <= 7; i++) if (L.st[i] === "todo") L.st[i] = "pass"; L.st[8] = "pass"; L.at = 9; L.verdict = "quote"; }
+  if (e.kind === "decision" && t.startsWith("REFUSED")) { L.verdict = "refuse"; L.at = L.failed.length ? Math.min(...L.failed) : L.at; }
+  if (e.kind === "quote" && e.detail) { L.quote = e.detail; L.verdict = e.detail.verdict; if (e.detail.verdict === "refuse") { const f = e.detail.checks.filter((c) => !c.pass).map((c) => STATIONS.findIndex((s) => s.check === c.name)).filter((i) => i > 0); if (f.length) L.at = Math.min(...f); } }
+  if ((e.kind === "x402" && t.startsWith("premium settled")) || (e.kind === "transfer" && t.startsWith("premium of"))) { L.st[9] = "pass"; L.at = 10; }
+  if (e.kind === "x402" && t.startsWith("payment from")) { L.at = 9; }
+  if (e.kind === "bind" && t.includes("sent to")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
+  if (e.kind === "bound") { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; L.policy = e.detail; }
+  if (e.kind === "buyer" && t.includes("walks away")) L.walked = true;
+  if (e.kind === "buyer" && t.includes("holds policy")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
+  if (e.kind === "error") L.error = t;
 }
 
-function onLaneEvent(e) {
-  const el = lane(e.lane);
-  if (e.kind === "buyer" && e.title.includes(" asks: ")) {
-    // a new run of the same buyer starts a clean lane
-    el.querySelector(".steps").innerHTML = ""; el.querySelector("[data-card]").innerHTML = "";
-    const v = el.querySelector(".verdict"); v.className = "verdict working"; v.textContent = "working…";
-    el.querySelector(".req").textContent = e.title.split(" asks: ")[1]; el.querySelector(".who").textContent = e.title.split(" (")[0]; return; }
-  if (e.kind === "quote" && e.detail) {
-    const d = e.detail;
-    const v = el.querySelector(".verdict");
-    v.className = `verdict ${d.verdict}`;
-    v.textContent = d.verdict === "quote" ? "QUOTED" : `REFUSED · ${d.checks.filter((c) => !c.pass).map((c) => c.name)[0] ?? ""}`;
-    const p = el.querySelector("[data-product]");
-    p.textContent = d.product || "no recipe";
-    if (d.composed) p.className = "pill composed";
-    el.querySelector("[data-card]").innerHTML = card(d);
-    return;
+// the big line on the Ask tab
+function drawLine(L) {
+  const s = $("line"); const W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const narrow = W < 700;
+  const Lx = narrow ? 18 : 60, R = W - (narrow ? 18 : 60), y = H * .5;
+  const xs = STATIONS.map((_, i) => Lx + (R - Lx) * i / (STATIONS.length - 1));
+  const refused = L && L.verdict === "refuse"; const stop = refused ? L.at : -1;
+  const busy = L && !L.verdict && !L.error;
+  let o = "";
+  for (let i = 1; i < 11; i++) {
+    const reached = L && (L.st[i] === "pass" || (refused && i === stop) || (!L.verdict && i <= L.at));
+    const dead = refused && i > stop;
+    const col = refused && i === stop ? css("--red") : dead ? "#2a313c" : reached ? css(STATIONS[i].c) : "#283040";
+    o += `<line x1="${xs[i - 1]}" x2="${xs[i]}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="${narrow ? 8 : 12}" stroke-linecap="round"${dead ? ' stroke-dasharray="2 14"' : ""}/>`;
   }
-  if (["received"].includes(e.kind)) return;
-  let cls = `k-${e.kind}`;
-  let title = e.title;
-  if (e.kind === "check") { cls += title.startsWith("pass") ? " pass" : " fail"; title = title.replace(/^(pass|FAIL): /, "") + (e.detail?.why ? ` — ${e.detail.why}` : ""); }
-  const div = document.createElement("div");
-  div.className = cls;
-  div.innerHTML = `${esc(title)} ${linkHtml(e.link)}`;
-  el.querySelector(".steps").appendChild(div);
+  if (!narrow) {
+    o += `<text x="${(xs[1] + xs[7]) / 2}" y="${y - 92}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${css("--dim")}">seven checks: code refuses at the first one that fails</text>`;
+    o += `<path d="M${xs[1]} ${y - 72}V${y - 80}H${xs[7]}V${y - 72}" fill="none" stroke="#2a313c" stroke-width="2"/>`;
+  }
+  STATIONS.forEach((st, i) => {
+    const x = xs[i]; const v = L ? L.st[i] : "todo";
+    const here = L && i === L.at && L.verdict !== "bound" || (L && L.verdict === "bound" && i === 10);
+    const fail = v === "fail"; const dead = refused && i > stop;
+    const ring = fail ? css("--red") : dead ? "#2a313c" : v === "pass" || here ? css(st.c) : "#3a4352";
+    const r = here ? (narrow ? 12 : 17) : (narrow ? 7 : 11);
+    o += `<circle cx="${x}" cy="${y}" r="${r}" fill="${css("--bg")}" stroke="${ring}" stroke-width="${here ? 6 : 5}"/>`;
+    if (v === "pass" && !here) o += `<path d="M${x - 5} ${y}l3.5 3.5 6.5-7" fill="none" stroke="${css("--ink")}" stroke-width="2.6"/>`;
+    if (fail) o += `<path d="M${x - 6} ${y - 6}l12 12M${x + 6} ${y - 6}l-12 12" stroke="${css("--red")}" stroke-width="3.5"/>`;
+    if (here && !fail && L.verdict === "bound") o += `<circle cx="${x}" cy="${y}" r="6" fill="${css("--green")}"/>`;
+    else if (here && !fail) o += `<circle class="pulse" cx="${x}" cy="${y}" r="6" fill="${css(busy ? "--amber" : "--green")}"><animate attributeName="r" values="4;8;4" dur="1.3s" repeatCount="indefinite"/></circle>`;
+    if (narrow) return;
+    const below = i % 2 === 1;
+    const words = st.n.split(" "); const mid = Math.ceil(words.length / 2);
+    const lines = st.n.length > 13 ? [words.slice(0, mid).join(" "), words.slice(mid).join(" ")] : [st.n];
+    const fill = dead || (!L && i > 0) ? css("--faint") : fail ? css("--red-ink") : css("--ink");
+    lines.forEach((ln, k) => { o += `<text x="${x}" y="${below ? y + 40 + k * 17 : y - 26 - (lines.length - 1 - k) * 17}" text-anchor="middle" font-size="14.5" font-weight="${here || fail ? 800 : 600}" fill="${fill}">${esc(ln)}</text>`; });
+  });
+  if (L && !narrow) {
+    let msg = "", col = css("--dim"), at = xs[Math.min(L.at, 10)];
+    if (refused) { const c = L.quote?.checks?.find((c) => !c.pass); msg = c ? c.why : "refused"; col = css("--red-ink"); }
+    else if (L.error) { msg = L.error; col = css("--red-ink"); }
+    else if (busy) msg = L.at === 0 ? "the model is reading your words" : L.at < 8 ? "checking and researching" : "pricing";
+    else if (L.verdict === "quote") msg = "waiting for your payment";
+    else if (L.verdict === "bound") msg = "in your wallet";
+    if (msg) { const short = msg.length > 70 ? msg.slice(0, 68) + "…" : msg; const anchor = at < W * .25 ? "start" : at > W * .75 ? "end" : "middle"; o += `<text x="${anchor === "start" ? Math.max(at - 20, 4) : anchor === "end" ? Math.min(at + 20, W - 4) : at}" y="${y + 86}" text-anchor="${anchor}" font-size="13.5" fill="${col}">${esc(short)}</text>`; }
+  }
+  s.innerHTML = o;
 }
 
-// ---------------------------------------------------------------- keeper + log
-let first = null;
+// one row per request on the board and the loan tab
+function mapHeader(el, outLabel) {
+  el.innerHTML = `<div></div><div></div><div class="hd grp">seven checks</div><div></div><div></div><div></div><div></div>` +
+    `<div class="hd"></div>` + STATIONS.map((s) => `<div class="hd" title="${esc(s.n)}">${esc(s.s)}</div>`).join("") + `<div class="hd" style="text-align:left;padding-left:10px">${esc(outLabel)}</div>`;
+}
+function mapRow(who, sub, L) {
+  const refused = L.verdict === "refuse";
+  let cells = "";
+  for (let i = 0; i < 11; i++) {
+    const v = L.st[i]; const c = `var(${STATIONS[i].c})`;
+    let cls = "cell";
+    const reached = v === "pass" || v === "fail" || i < L.at || (i === L.at);
+    if (refused && i > L.at) cls += "";
+    else if (reached && i > 0 && L.st[0] !== "todo") cls += " on";
+    else if (i === 0 && L.st[0] !== "todo") cls += " on";
+    if (v === "fail") cls += " fail";
+    if (i === L.at && L.st[0] !== "todo" && !refused && L.verdict !== "bound" && !L.walked && !L.error) cls += " now";
+    if (refused && i === L.at) cls = "cell half fail";
+    cells += `<div class="${cls}" style="--c:${refused && i === L.at ? "var(--red)" : c}"><i></i></div>`;
+  }
+  const q = L.quote;
+  let out = `<div class="out w">working…</div>`;
+  if (L.st[0] === "todo") out = `<div class="out w">not asked</div>`;
+  if (refused) out = `<div class="out r">refused<small>${esc(q?.checks?.find((c) => !c.pass)?.name ?? "")}</small></div>`;
+  else if (L.verdict === "bound") out = `<div class="out b">policy written<small>${q ? `${usd(q.coverUsd)} for ${usd(q.premiumUsd)}` : ""}</small></div>`;
+  else if (L.walked) out = `<div class="out w">walked away<small>${q ? `${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover` : ""}</small></div>`;
+  else if (L.verdict === "quote") out = `<div class="out q">quoted<small>${q ? `${usd(q.coverUsd)} for ${usd(q.premiumUsd)}` : ""}</small></div>`;
+  if (L.error) out = `<div class="out r">error<small>${esc(L.error.slice(0, 40))}</small></div>`;
+  return `<div class="who">${esc(who)}<small>${esc(sub)}</small></div>${cells}${out}`;
+}
+
+// ------------------------------------------------------------ the board
+function renderBoard() {
+  if (!state) return;
+  const board = state.buyers.filter((b) => b.board);
+  const el = $("boardMap"); mapHeader(el, "outcome");
+  el.innerHTML += board.map((b) => mapRow(b.name, laneOf(b.handle).req || b.request, laneOf(b.handle))).join("");
+  $("cards").innerHTML = board.filter((b) => laneOf(b.handle).quote).map((b) => {
+    const L = laneOf(b.handle), q = L.quote;
+    const body = q.verdict === "quote"
+      ? `<div><b>${esc(q.recipe?.title)}</b></div><div class="dim">${usd(q.coverUsd)}${q.requestedCoverUsd > q.coverUsd ? ` of ${usd(q.requestedCoverUsd)} asked` : ""} · ${q.recipe?.termDays} days · premium ${usd(q.premiumUsd)} · ${q.backtest ? `${q.backtest.hits} of ${q.backtest.windows.toLocaleString("en-US")} past windows paid` : ""}${q.composed ? " · new recipe, starts small" : ""}</div>`
+      : `<div>${esc(q.counter?.reply)}</div>${q.counter?.alternative ? `<div style="color:var(--green-ink)">Can write instead: ${esc(q.counter.alternative)}</div>` : ""}`;
+    return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(b.request)}"</div>${body}</div>`;
+  }).join("");
+}
+
+// ------------------------------------------------------------ the loan
+const ticks = [];
+function renderLoanMap() {
+  const el = $("loanMap"); mapHeader(el, "outcome");
+  const L = laneOf("btc-borrower");
+  el.innerHTML += mapRow("BTC borrower's agent", "17.3 cbBTC against 758k USDC", L);
+}
+function drawChart() {
+  const s = $("chart"); const W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const padL = 44, padR = 16, padT = 16, padB = 26, lo = 66, hi = 90;
+  const y = (v) => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo));
+  const tMin = 1796290698, tMax = 1796302526;
+  const x = (t) => padL + (W - padL - padR) * ((t - tMin) / (tMax - tMin));
+  let o = "";
+  for (const v of [70, 75, 80, 85, 90]) { o += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#1f2630"/><text x="${padL - 8}" y="${y(v) + 4}" fill="${css("--faint")}" font-size="12" text-anchor="end">${v}%</text>`; }
+  for (const [v, c, lab] of [[86, css("--red"), "86% liquidation"], [80, css("--amber"), "80% the rescue acts"], [70, css("--green"), "70% target"]]) {
+    o += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 5" stroke-width="1.5" opacity=".8"/><text x="${W - padR - 4}" y="${y(v) - 6}" fill="${c}" font-size="12.5" font-weight="700" text-anchor="end">${lab}</text>`;
+  }
+  for (const [t, lab] of [[1796290698, "09:38"], [1796294400, "10:40"], [1796298000, "11:40"], [1796302526, "12:55 UTC"]]) o += `<text x="${x(t)}" y="${H - 7}" fill="${css("--faint")}" font-size="12" text-anchor="${t === tMax ? "end" : "middle"}">${lab}</text>`;
+  if (ticks.length) {
+    const f = ticks[0];
+    o += `<polyline points="${ticks.map((p) => `${x(p.t)},${y(Math.min(hi, 79.91 * 54814.14 / p.btc))}`).join(" ")}" fill="none" stroke="${css("--red")}" stroke-width="2" opacity=".6"/>`;
+    o += `<polyline points="${ticks.map((p) => `${x(p.t)},${y(Math.min(hi, p.ltv))}`).join(" ")}" fill="none" stroke="${css("--ink")}" stroke-width="2.5"/>`;
+    const last = ticks[ticks.length - 1];
+    o += `<circle cx="${x(last.t)}" cy="${y(Math.min(hi, last.ltv))}" r="5" fill="${css("--ink")}"/>`;
+    o += `<text x="${padL + 10}" y="${padT + 16}" fill="${css("--ink")}" font-size="14" font-weight="700">BTC $${Math.round(last.btc).toLocaleString("en-US")} · LTV ${last.ltv.toFixed(2)}%</text>`;
+    o += `<text x="${padL + 10}" y="${padT + 34}" fill="${css("--red-ink")}" font-size="12.5">red: the same loan without the rescue</text>`;
+    void f;
+  } else o += `<text x="${W / 2}" y="${H / 2}" fill="${css("--faint")}" font-size="14" text-anchor="middle">Replay the crash to draw the loan's LTV, 09:38 to 12:55 UTC</text>`;
+  s.innerHTML = o;
+}
+function feedLine(el, e) {
+  const empty = el.querySelector(".empty"); if (empty) empty.remove();
+  const d = document.createElement("div");
+  d.innerHTML = `<span class="t">${clock(e.at)}</span><span class="${esc(e.kind)}">${esc(e.title)} ${link(e.link)}</span>`;
+  el.appendChild(d);
+  if (el.children.length > 60) el.firstChild.remove();
+}
 function onKeeper(e) {
-  if (e.kind === "tick") {
-    const d = e.detail;
-    if (!first) first = { ltv0: 79.91, btc0: 54814.14 };
-    ticks.push({ t: d.t, btc: d.btc, ltv: d.ltv, ltv0: first.ltv0, btc0: first.btc0 });
-    drawChart();
-    return;
-  }
-  if (e.title.startsWith("replaying ")) { ticks.length = 0; first = null; drawChart(); }
-  const f = $("keeper");
-  if (f.querySelector(".empty")) f.innerHTML = "";
-  const div = document.createElement("div");
-  div.className = `ev ${e.kind}`;
-  div.innerHTML = `<span class="t">${clock(e.at)}</span><span class="x">${esc(e.title)} ${linkHtml(e.link)}</span>`;
-  f.appendChild(div);
-  f.scrollTop = f.scrollHeight;
-  if (e.kind === "rescue" && e.detail?.costUsd != null) {
-    // measured on the fork: the borrower's equity before vs after, at the same oracle price
-    $("savedV").textContent = `−${usd(e.detail.costUsd)}`;
-    $("savedS").textContent = `all in: agent fee ${usd(e.detail.feeUsdc)} + pool fees and impact; the loan stays open`;
-  }
-  if (e.title.includes("position is healthy")) $("savedS").textContent = "at the liquidation price Morpho says: position is healthy";
+  if (e.kind === "tick") { ticks.push(e.detail); drawChart(); return; }
+  if (e.title.startsWith("replaying ")) { ticks.length = 0; drawChart(); }
+  const claim = /replay: USDC|PAID|depeg|claim-paid/.test(e.title) || (e.kind === "reputation" && e.title.includes("claim"));
+  feedLine(claim ? $("claimFeed") : $("keeper"), e);
+  if (e.kind === "rescue" && e.detail?.costUsd != null) { $("savedV").textContent = `−${usd(e.detail.costUsd)}`; $("savedS").textContent = `all in: agent fee ${usd(e.detail.feeUsdc)} + pool fees and impact; the loan stays open`; }
+  if (e.title.startsWith("outside liquidator tries")) $("savedS").textContent = `12:55 UTC: an outside liquidator tries, ${e.title.split(": ").slice(1).join(": ")}`;
+  if (e.kind === "payout") { const m = e.title.match(/avg ([\d.]+)/); if (m) $("cAvg").textContent = m[1]; const p = e.title.match(/([\d.]+) HBAR/); $("cPaid").textContent = p ? `${p[1]} HBAR` : "paid"; $("cPaidS").textContent = "the contract checked the readings itself"; }
 }
 
+// ------------------------------------------------------------ the log
+const logKinds = { quote: "a", refused: "r", bound: "g", premium: "g", settled: "g", rescued: "g", feedback: "v", "agent-uri": "v", swap: "a" };
+function logBrief(d) {
+  return d.t === "quote" ? `${d.buyer}: ${d.product} · ${usd(d.coverUsd)} for ${usd(d.premiumUsd)}`
+    : d.t === "refused" ? `${d.buyer}: ${(d.failed || []).join(", ")}`
+    : d.t === "bound" ? `policy NFT #${d.serial} → ${d.to ?? d.payer ?? ""} · holds ${d.capHbar} HBAR`
+    : d.t === "premium" ? `policy #${d.serial}: ${(d.tinybars / 1e8).toFixed(4)} HBAR ${d.via === "transfer" ? "by plain transfer (not x402)" : "over x402"}`
+    : d.t === "rescued" ? `loan ${d.ltvBefore}% → ${d.ltvAfter}% LTV · all-in ${usd(d.costUsd ?? 0)} (Base fork)`
+    : d.t === "settled" ? `policy #${d.serial} ${d.how ?? "settled"} · track record +1`
+    : d.t === "feedback" ? `ERC-8004: ${d.tag1} = ${d.tag1 === "net-saving-usd" ? usd(d.value) : d.value}`
+    : JSON.stringify(d).slice(0, 90);
+}
+const hcsSeen = new Set();
 function onHcs(e) {
   const l = $("log");
-  if (l.querySelector(".empty")) l.innerHTML = "";
-  const div = document.createElement("div");
-  div.className = "item";
-  const d = e.detail || {};
-  const brief = d.t === "quote" ? `${d.buyer}: ${d.product} · cover ${usd(d.coverUsd)} · premium ${usd(d.premiumUsd)}`
-    : d.t === "refused" ? `${d.buyer}: failed ${(d.failed || []).join(", ")}`
-    : d.t === "bound" ? `policy NFT #${d.serial} · contract ${String(d.policy).slice(0, 10)}…`
-    : d.t === "rescued" ? `loan rescued ${d.ltvBefore}% → ${d.ltvAfter}% · all-in cost ${usd(d.costUsd ?? 0)} (fee ${d.feeUsdc} USDC) · Base fork tx ${String(d.tx).slice(0, 10)}…`
-    : d.t === "settled" ? `policy #${d.serial} ${d.how} (clean) → track record +1`
-    : d.t === "premium" ? `policy #${d.serial} premium ${(d.tinybars / 1e8).toFixed(4)} HBAR settled over x402`
-    : d.t === "feedback" ? `${d.from} rated agent #${d.agentId} in the ERC-8004 Reputation Registry: ${d.tag1} = ${d.tag1 === "net-saving-usd" ? usd(d.value) : d.value}`
-    : JSON.stringify(d).slice(0, 120);
-  div.innerHTML = `<span class="n">${esc(e.title.split(":")[0])}</span> <b>${esc(d.t)}</b> ${linkHtml(e.link)}<div class="d">${esc(brief)}</div>`;
-  l.prepend(div);
+  const d = e.detail || {}; const n = (e.title.match(/#(\d+)/) || [])[1] ?? "";
+  if (n && hcsSeen.has(n)) return; if (n) hcsSeen.add(n);
+  const empty = l.querySelector(".empty"); if (empty) empty.remove();
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="n">#${esc(n)}</span><span><span class="k ${logKinds[d.t] ?? ""}">${esc(d.t)}</span><span class="x">${esc(logBrief(d))}</span></span>${link(e.link)}`;
+  l.prepend(li);
+  while (l.children.length > 80) l.lastChild.remove();
 }
 
+// ------------------------------------------------------------ header
+async function loadState() {
+  try { state = await (await fetch("/api/state")).json(); } catch { return; }
+  const i = state.identity, t = i?.reputation?.tags || {};
+  const rep = [t["claim-paid"] ? `${t["claim-paid"].count} claim paid` : "", t["net-saving-usd"] ? `saved a borrower ${usd(t["net-saving-usd"].mean)}` : ""].filter(Boolean).join(", ") || "no feedback yet";
+  $("chips").innerHTML = `<span class="chip" title="reserve ${state.reserve.hbar.toFixed(0)} HBAR">Hedera ${state.network === "local" ? "local node" : "testnet"}</span>` +
+    (i ? `<span class="chip rep"><a href="${esc(i.links.identity)}" target="_blank" rel="noopener">ERC-8004 agent #${i.agentId}</a> · ${esc(rep)}</span>` : "");
+  $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener">topic ${esc(state.hedera.topic)}</a>`;
+  $("scale").textContent = `Reserve ${state.reserve.hbar.toFixed(0)} HBAR. Play money: $1 of cover is reserved as ${state.moneyScale} USD of HBAR. Prices, history and the loan are real. Model: ${state.model}.`;
+  $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of the reserve per trigger family</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
+  renderBoard(); renderLoanMap();
+  const ld = state.book?.find((p) => p.buyer === "dao-treasury" && p.status === "active");
+  if (ld) { $("cPol").textContent = `#${ld.serial}`; $("cPolS").textContent = `${usd(ld.coverUsd)} of USDC depeg cover, holds ${ld.capHbar.toFixed(2)} HBAR`; }
+}
+
+// ------------------------------------------------------------ tabs
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll(".tab").forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
+  try { localStorage.setItem("insurable-tab", b.dataset.tab); } catch {}
+  drawLine(mine ? laneOf(mine) : null); drawChart();
+}));
+document.querySelectorAll("[data-post]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await fetch(b.dataset.post, { method: "POST" }).catch(() => {}); setTimeout(() => { b.disabled = false; }, 3000); }));
+
+// ------------------------------------------------------------ asking
+let session = "";
+try { session = localStorage.getItem("insurable-session") || ""; if (!session) { session = Math.random().toString(36).slice(2, 12); localStorage.setItem("insurable-session", session); } } catch { session = Math.random().toString(36).slice(2, 12); }
+let mine = null; // this page's current lane
+$("examples").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; $("q").focus(); } });
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
+$("askBtn").addEventListener("click", ask);
+async function refreshLeft() { try { const j = await (await fetch(`/api/limits?session=${session}`)).json(); $("left").textContent = `free · ${j.left} left this hour`; } catch {} }
+async function ask() {
+  const request = $("q").value.trim();
+  $("askNote").textContent = "";
+  if (!request) { $("q").focus(); return; }
+  $("askBtn").disabled = true;
+  const r = await postJson("/api/ask", { request, session, account: wallet?.account });
+  $("askBtn").disabled = false;
+  if (!r.ok) { $("askNote").textContent = r.j.error ?? "The request was not accepted."; return; }
+  mine = r.j.lane; payState = null; xfer = null;
+  $("found").innerHTML = "";
+  $("ticket").innerHTML = `<div class="waiting"><span class="spin"></span>The agent is reading your request. A quote takes about a minute: it researches the history before it prices.</div>`;
+  refreshLeft();
+}
+
+function addFound(e) {
+  const t = e.title || "";
+  if (e.kind === "received" || e.kind === "buyer" || e.kind === "quote" || e.kind === "hcs" || e.kind === "bound") return;
+  let cls = e.kind, title = t, sub = "";
+  if (e.kind === "check") { const pass = t.startsWith("pass"); cls = pass ? "check" : "fail"; title = `${pass ? "Passed" : "Failed"}: ${t.replace(/^(pass|FAIL): /, "")}`; sub = e.detail?.why ?? ""; if (e.detail?.by) sub += ` (${e.detail.by})`; }
+  if (e.kind === "model") { sub = "Claude, then checked by code"; }
+  if (e.kind === "x402" || e.kind === "bind" || e.kind === "transfer") cls = "money";
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="d ${esc(cls)}"></span><div>${esc(title)} ${link(e.link)}<small>${esc(sub)}</small></div>`;
+  $("found").appendChild(li);
+  while ($("found").children.length > 40) $("found").firstChild.remove();
+}
+
+// ------------------------------------------------------------ the ticket and paying
+let wallet = null, payState = null, xfer = null, payRun = 0;
+function ticket() {
+  const L = mine ? laneOf(mine) : null; const q = L?.quote;
+  if (!L) return;
+  if (!q) { if (L.error) $("ticket").innerHTML = `<div class="stopped"><div class="big">Something went wrong</div><p>${esc(L.error)}</p><p class="dim">Nothing was written or charged. Ask again.</p></div>`; return; }
+  if (q.verdict === "refuse") {
+    const f = q.checks.filter((c) => !c.pass);
+    const first = f.map((c) => [STATIONS.findIndex((s) => s.check === c.name), c]).sort((a, b) => a[0] - b[0])[0];
+    $("ticket").innerHTML = `<div class="stopped"><div class="big">Stopped at check ${first ? first[0] : "?"}: ${esc(first?.[1].name ?? "no recipe")}</div>
+      <p>${esc(q.counter?.reply ?? first?.[1].why ?? "")}</p>
+      ${f.length > 1 ? `<p class="dim">Also failed: ${esc(f.slice(1).map((c) => c.name).join(", "))}</p>` : ""}
+      ${q.counter?.alternative ? `<div class="alt">It can write instead: <b>${esc(q.counter.alternative)}</b> <button class="btn small quiet" id="useAlt">Ask for this</button></div>` : ""}</div>`;
+    $("useAlt")?.addEventListener("click", () => { $("q").value = q.counter.alternative; ask(); });
+    return;
+  }
+  const bt = q.backtest;
+  $("ticket").innerHTML = `<div class="ticket">
+    <div><div class="route">${esc(q.recipe.title)}</div><div class="sub">quote <span class="mono">${esc(q.id)}</span> · ${q.composed ? "new recipe, built from reviewed parts" : esc(q.product)} · settles by the policy contract, no model</div></div>
+    <div class="row"><div><small>Pays</small><b>${usd(q.coverUsd)}</b></div><div><small>For</small><b>${q.recipe.termDays} <em>days</em></b></div><div><small>Premium · ${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover</small><b>${usd(q.premiumUsd)}</b></div></div>
+    <div class="why">${bt ? `${bt.hits} of ${bt.windows.toLocaleString("en-US")} past windows would have paid → floor ${(q.floor.rate * 100).toFixed(2)}% by code` : ""} · loading ×${q.loading.applied.toFixed(2)} by the model: "${esc(q.loading.note)}"${q.requestedCoverUsd > q.coverUsd ? ` · cover cut from ${usd(q.requestedCoverUsd)}: ${esc(q.capacity?.binding ?? "")}` : ""}</div>
+    <div id="pay"></div>
+    <div class="fallback" id="fb"></div>
+  </div>`;
+  renderPay();
+}
+function setPay(p) { payState = p; renderPay(); if (p.k === "done") setTimeout(refreshBalance, 3000); }
+function renderPay() {
+  const el = $("pay"); if (!el) return;
+  const L = laneOf(mine), q = L.quote;
+  if (L.verdict === "bound" || payState?.k === "done") {
+    const pol = payState?.result?.policy ?? L.policy?.policy, links = payState?.result?.links ?? L.policy?.links ?? [], ptx = payState?.result?.premiumTx ?? L.policy?.premiumTx;
+    el.className = ""; el.innerHTML = `<div class="done"><b>Policy #${esc(pol?.serial ?? "")} is in ${esc(pol?.holder ?? "your wallet")}</b><span>The contract holds ${pol ? pol.capHbar.toFixed(4) : ""} HBAR, the full cover, and pays itself when the trigger reads true. ${L.policy?.via === "transfer" ? "Premium paid by plain transfer (not x402)." : "Premium paid over x402."}</span><span class="lk">${ptx ? `<a href="${esc(ptx)}" target="_blank" rel="noopener">Premium</a>` : ""}${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label.replace(/^policy /, ""))}</a>`).join("")}</span></div>`;
+    $("fb").innerHTML = ""; return;
+  }
+  const amount = q.premiumTinybars ? hbar(q.premiumTinybars) : null;
+  const p = payState ?? { k: wallet ? "check" : "connect" };
+  let cls = "pay", msg = "", acts = "";
+  const stopBtn = `<button class="btn small quiet" data-act="stop">Stop waiting</button>`;
+  switch (p.k) {
+    case "connect": msg = `Pay <b>${amount ?? "the premium"} HBAR</b> from your own Hedera testnet wallet. Nothing is charged unless the policy is written.`; acts = `<button class="btn green" data-act="connect">Connect a wallet to pay</button>`; break;
+    case "wrongnet": cls += " err"; msg = `Your wallet is on <b>${esc(wallet?.network)}</b>. This agent runs on Hedera testnet: switch the wallet to testnet and connect again.`; acts = `<button class="btn small quiet" data-act="disconnect">Disconnect</button>`; break;
+    case "check": msg = `<span class="spin"></span>Checking ${esc(wallet.account)} on the mirror node…`; break;
+    case "assoc": msg = `Your account can't hold the policy NFT yet. <b>Link the policy token</b> (${esc(p.token)}) once: your wallet pays a small network fee.`; acts = `<button class="btn green" data-act="associate">Link the policy token</button>`; break;
+    case "assocwait": msg = `<span class="spin"></span>Approve the token link in <b>${esc(wallet.name)}</b>…`; acts = stopBtn; break;
+    case "funds": cls += " err"; msg = `You need <b>${amount} HBAR</b> plus a little for fees; ${esc(wallet.account)} holds ${hbar(p.balance)} HBAR. Testnet HBAR is free at <a href="https://portal.hedera.com/faucet" target="_blank" rel="noopener">portal.hedera.com/faucet</a>.`; acts = `<button class="btn small quiet" data-act="recheck">Check again</button>`; break;
+    case "noacct": cls += " err"; msg = `The mirror node doesn't know ${esc(wallet.account)} on this network yet.`; acts = `<button class="btn small quiet" data-act="recheck">Check again</button>`; break;
+    case "ready": msg = `Ready: ${esc(wallet.account)} holds ${hbar(p.balance)} HBAR.`; acts = `<button class="btn green" data-act="pay">Pay ${amount} HBAR</button>`; break;
+    case "sign": msg = `<span class="spin"></span>Approve <b>${esc(p.hbar)} HBAR</b> to ${esc(p.payTo)} in <b>${esc(wallet.name)}</b>. ${esc(p.feePayer)} (${esc(state.person.facilitator)}) pays the network fee.`; acts = stopBtn; break;
+    case "binding": msg = `<span class="spin"></span>Payment verified. Writing your policy; the premium settles only after it is written.`; break;
+    case "asking": msg = `<span class="spin"></span>Asking the agent for the payment terms (HTTP 402)…`; break;
+    case "error": cls += " err"; msg = esc(p.text); acts = `<button class="btn small" data-act="recheck">Try again</button>`; break;
+  }
+  el.className = cls;
+  el.innerHTML = `<div class="msg">${msg}</div>${acts ? `<div class="acts">${acts}</div>` : ""}`;
+  renderFallback();
+}
+function renderFallback() {
+  const fb = $("fb"); if (!fb) return;
+  if (!xfer) { fb.innerHTML = `Wallet not working? <button data-act="xfer">Pay by plain transfer instead</button> (not x402: the money arrives first, and is refunded automatically if the policy can't be written).`; return; }
+  if (xfer.k === "form") {
+    fb.innerHTML = `<div class="xfer"><span>From</span><input id="xacct" placeholder="0.0.12345" value="${esc(wallet?.account ?? "")}" inputmode="decimal" aria-label="Your Hedera account id"><button data-act="xstart">Get details</button></div>${xfer.err ? `<div style="color:#b3261e;margin-top:4px">${esc(xfer.err)}</div>` : ""}`;
+    return;
+  }
+  const d = xfer.d;
+  const copy = (v) => `<button data-copy="${esc(v)}">Copy</button>`;
+  const st = xfer.k === "wait" ? `<span class="spin"></span>Watching for your transfer on the mirror node (15 min).` : xfer.k === "refunded" ? `Refunded: ${esc(xfer.note ?? "")} ${xfer.refundTx ? `<a href="${esc(xfer.refundTx)}" target="_blank" rel="noopener">refund</a>` : ""}` : xfer.k === "expired" ? "No transfer arrived in 15 minutes. The quote is still open." : xfer.k === "received" ? `<span class="spin"></span>Received. Writing your policy…` : esc(xfer.k);
+  fb.innerHTML = `<b>Plain transfer, not x402.</b> Send exactly this from ${esc(xfer.account)}, with the memo:
+    <div class="xfer" style="margin-top:6px"><span>To</span><code>${esc(d.payTo)}</code>${copy(d.payTo)}<span>Amount</span><code>${esc(d.hbar)} HBAR</code>${copy(d.hbar)}<span>Memo</span><code>${esc(d.memo)}</code>${copy(d.memo)}</div>
+    <div style="margin-top:6px">${st}</div>${state.person.testWallet && wallet?.kind === "test" && xfer.k === "wait" ? `<button class="btn small quiet" data-act="xsend" style="margin-top:6px">Send it from the local test wallet</button>` : ""}`;
+}
+$("ticket").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch { b.textContent = "Select it"; } return; }
+  const a = b.dataset.act; if (!a) return;
+  if (a === "connect") return openWallet();
+  if (a === "disconnect") { await wallet?.disconnect(); setWallet(null); return; }
+  if (a === "recheck" || a === "stop") { payRun++; return checkAccount(); }
+  if (a === "associate") return associate();
+  if (a === "pay") return pay();
+  if (a === "xfer") { xfer = { k: "form" }; return renderFallback(); }
+  if (a === "xstart") return startTransfer();
+  if (a === "xsend") { b.disabled = true; try { await InsurableWallet.testWalletTransfer(laneOf(mine).quote.id); } catch (err) { xfer.err = err.message; } return; }
+});
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: no answer from the wallet in ${ms / 1000} s`)), ms))]);
+async function checkAccount() {
+  const q = laneOf(mine)?.quote; if (!q || q.verdict !== "quote") return;
+  if (!wallet) return setPay({ k: "connect" });
+  if (wallet.kind === "walletconnect" && wallet.network !== "hedera:testnet") return setPay({ k: "wrongnet" });
+  setPay({ k: "check" });
+  try {
+    let r = await (await fetch(`/api/account/${wallet.account}?quote=${q.id}`)).json();
+    // the mirror node trails consensus by a few seconds: a brand-new account may not be there yet
+    for (let i = 0; i < 8 && !r.exists; i++) { await sleep(1500); r = await (await fetch(`/api/account/${wallet.account}?quote=${q.id}`)).json(); }
+    q.premiumTinybars = r.premiumTinybars ?? q.premiumTinybars;
+    if (!r.exists) return setPay({ k: "noacct" });
+    if (r.blocker === "not-associated") return setPay({ k: "assoc", token: r.token });
+    if (r.blocker === "insufficient-hbar") return setPay({ k: "funds", balance: r.balanceTinybar });
+    setPay({ k: "ready", balance: r.balanceTinybar });
+  } catch (err) { setPay({ k: "error", text: `Could not read the account: ${err.message}` }); }
+}
+async function associate() {
+  const run = ++payRun; setPay({ k: "assocwait" });
+  try {
+    await withTimeout(wallet.associate(state.hedera.policyToken, state.person.nodeAccountId), 180000, "token link");
+    for (let i = 0; i < 15; i++) { await sleep(2000); if (run !== payRun) return; const r = await (await fetch(`/api/account/${wallet.account}`)).json(); if (r.associated) return checkAccount(); }
+    setPay({ k: "error", text: "The link was sent but the mirror node doesn't show it yet." });
+  } catch (err) { if (run === payRun) setPay({ k: "error", text: `The token was not linked: ${err.message}` }); }
+}
+async function pay() {
+  const run = ++payRun; const q = laneOf(mine).quote;
+  try {
+    const out = await withTimeout(InsurableWallet.payX402(q.id, wallet, state.person.nodeAccountId, (s) => {
+      if (run !== payRun) return;
+      if (s.step === "sign") setPay({ k: "sign", hbar: s.hbar, payTo: s.payTo, feePayer: s.feePayer });
+      if (s.step === "binding") setPay({ k: "binding" });
+      if (s.step === "asking") setPay({ k: "asking" });
+    }), 240000, "payment");
+    if (run !== payRun) return;
+    if (out.step === "done") return setPay({ k: "done", result: out.result });
+    const text = { refused: "You declined in the wallet. Nothing was charged.", expired: "The signed transfer expired before it was used (they are valid for about 2 minutes). Nothing was charged; try again.", "not-associated": "Your account can't hold the policy NFT yet. Nothing was charged.", "insufficient-hbar": "Not enough HBAR. Nothing was charged.", "already-bound": "This quote already has a policy." }[out.code] ?? `${out.message} Nothing was charged unless a policy shows here.`;
+    if (out.code === "not-associated") return checkAccount();
+    setPay({ k: "error", text });
+  } catch (err) { if (run === payRun) setPay({ k: "error", text: `${err.message}. Nothing was charged unless a policy shows here.` }); }
+}
+async function startTransfer() {
+  const acct = $("xacct")?.value.trim();
+  const q = laneOf(mine).quote;
+  try {
+    const d = await InsurableWallet.plainTransfer(q.id, acct);
+    xfer = { k: "wait", d, account: acct }; renderFallback();
+    for (let i = 0; i < 400 && xfer && ["wait", "received"].includes(xfer.k); i++) {
+      await sleep(3000);
+      const r = await (await fetch(`/api/transfer/${q.id}`)).json();
+      if (!xfer) return;
+      if (r.state === "waiting") continue;
+      if (r.state === "received") { xfer.k = "received"; renderFallback(); continue; }
+      if (r.state === "bound") { xfer = null; setPay({ k: "done", result: { policy: r.policy, links: r.links } }); return; }
+      xfer.k = r.state; xfer.note = r.note; xfer.refundTx = r.refundTx; renderFallback(); return;
+    }
+  } catch (err) { xfer = { k: "form", err: err.detail?.error ?? err.message }; renderFallback(); }
+}
+
+// ------------------------------------------------------------ wallet
+function setWallet(w) {
+  wallet = w;
+  const box = $("wallet");
+  box.className = "wallet" + (w ? (w.kind === "walletconnect" && w.network !== "hedera:testnet" ? " bad" : " on") : "");
+  $("wtext").innerHTML = w ? `<span class="mono">${esc(w.account)}</span> <span class="dim">${esc(w.kind === "test" ? "test wallet" : `${w.name} · ${w.network.replace("hedera:", "")}`)}</span> <b id="wbal"></b>` : "No wallet";
+  $("wbtn").textContent = w ? "Disconnect" : "Connect wallet";
+  $("wbtn").className = w ? "ghost" : "";
+  if (w) refreshBalance();
+  if (mine && laneOf(mine).quote?.verdict === "quote") { payState = null; checkAccount(); }
+}
+async function refreshBalance() {
+  for (let i = 0; i < 8 && wallet; i++) {
+    try { const r = await (await fetch(`/api/account/${wallet.account}`)).json(); if (r.exists) { if ($("wbal")) $("wbal").textContent = `${hbar(r.balanceTinybar)} HBAR`; return; } } catch {}
+    await sleep(1500);
+  }
+}
+$("wbtn").addEventListener("click", async () => { if (wallet) { await wallet.disconnect(); setWallet(null); } else openWallet(); });
+$("wclose").addEventListener("click", () => { connectRun++; $("wdlg").close(); });
+let connectRun = 0;
+function openWallet() {
+  const p = state?.person ?? {};
+  const wcOk = !!p.walletConnectProjectId && state.network === "testnet";
+  const wcWhy = state?.network !== "testnet" ? "Testnet only: a real wallet can't reach the local Hedera node." : !p.walletConnectProjectId ? "Needs a WalletConnect project id (WALLETCONNECT_PROJECT_ID in .env)." : "Opens the HashPack extension, or shows a QR code for the phone app.";
+  $("wbody").innerHTML = `<h3>Connect a wallet</h3>
+    <button class="opt" id="optWc" ${wcOk ? "" : "disabled"}><b>HashPack or another Hedera wallet</b><span>${esc(wcWhy)}</span></button>
+    ${p.testWallet ? `<button class="opt" id="optTest"><b>Local test wallet</b><span>Local node only: a new account with 50 HBAR and no token links. It signs what a real wallet signs, without a person to ask.</span></button>` : ""}
+    <div id="wmsg" class="dim" style="font-size:13.5px"></div>`;
+  $("wdlg").showModal();
+  $("optWc")?.addEventListener("click", connectWc);
+  $("optTest")?.addEventListener("click", async () => {
+    $("wmsg").innerHTML = `<span class="spin"></span>Creating the test account on the local node…`;
+    try { setWallet(await InsurableWallet.testWallet(true)); $("wdlg").close(); } catch (err) { $("wmsg").textContent = err.message; }
+  });
+}
+async function connectWc() {
+  const run = ++connectRun;
+  $("wbody").innerHTML = `<h3>Connect a wallet</h3><div class="qr" id="qr"><span class="dim"><span class="spin"></span>Starting WalletConnect…</span></div>`;
+  try {
+    const w = await withTimeout(InsurableWallet.connectWalletConnect(state.person.walletConnectProjectId, (s) => {
+      if (run !== connectRun || s.step !== "pairing") return;
+      $("qr").innerHTML = s.extension ? `<b>Approve the connection in the ${esc(s.extension.name ?? "wallet")} extension.</b><span class="dim">No pop-up? Click the extension's icon, or scan with the phone app:</span><img alt="WalletConnect pairing code" src="${s.qr}">` : `<b>Scan with HashPack on your phone</b><img alt="WalletConnect pairing code" src="${s.qr}"><span class="dim">No HashPack extension found in this browser.</span><button class="btn small quiet" id="cpuri">Copy the pairing link</button>`;
+      $("cpuri")?.addEventListener("click", () => navigator.clipboard.writeText(s.uri).catch(() => {}));
+    }), 300000, "connection");
+    if (run !== connectRun) { w.disconnect(); return; }
+    setWallet(w); $("wdlg").close();
+  } catch (err) {
+    if (run !== connectRun) return;
+    $("wbody").innerHTML = `<h3>Not connected</h3><p>${esc(err.message)}</p><p class="dim">You can still pay by plain transfer from any wallet (on the ticket).</p><button class="btn small" id="again">Try again</button>`;
+    $("again").addEventListener("click", connectWc);
+  }
+}
+
+// ------------------------------------------------------------ events
+function onEvent(e) {
+  if (e.kind === "hcs") return onHcs(e);
+  if (e.kind === "reputation") loadState();
+  if (e.lane === "keeper" || e.lane === "book" || e.lane === "server") return onKeeper(e);
+  const L = laneOf(e.lane);
+  advance(L, e);
+  if (e.lane === mine) {
+    addFound(e);
+    if (e.kind === "quote") { fetch(`/api/quote/${e.detail.id}`).then((r) => r.json()).then((q) => { L.quote = { ...L.quote, premiumTinybars: q.premiumTinybars }; ticket(); if (q.verdict === "quote" && wallet) checkAccount(); }); }
+    if (e.kind === "error" || e.kind === "bound") ticket();
+    drawLine(L);
+  }
+  if (e.lane === "btc-borrower") renderLoanMap(); else if (!e.lane.startsWith("you-")) renderBoard();
+  if (e.kind === "bound" || e.kind === "payout") loadState();
+}
 const es = new EventSource("/api/events");
-// the server replays its whole history on connect: after a reconnect (e.g. a restart), start from a clean page
 let opened = false;
 es.onopen = () => { if (opened) location.reload(); opened = true; };
-es.onmessage = (m) => {
-  const e = JSON.parse(m.data);
-  if (e.kind === "hcs") onHcs(e);
-  if (e.kind === "reputation") loadState();
-  if (e.lane === "keeper") onKeeper(e);
-  else if (e.lane !== "book" && e.lane !== "server" && e.kind !== "hcs") onLaneEvent(e);
-  if (e.lane === "server" || e.lane === "book") onKeeper({ ...e, kind: e.kind === "error" ? "error" : "info" });
-};
-loadState();
-setInterval(loadState, 15000);
+es.onmessage = (m) => onEvent(JSON.parse(m.data));
+
+const lineRo = new ResizeObserver(() => drawLine(mine ? laneOf(mine) : null)); lineRo.observe($("line"));
+const chartRo = new ResizeObserver(drawChart); chartRo.observe($("chart"));
+loadState(); refreshLeft();
+fetch("/api/hcs/recent").then((r) => r.json()).then((list) => {
+  // older entries from the mirror node, below what the live stream already showed
+  const fresh = list.filter((e) => !hcsSeen.has((e.title.match(/#(\d+)/) || [])[1]));
+  const live = [...$("log").querySelectorAll("li:not(.empty)")]; live.forEach((li) => li.remove());
+  fresh.forEach(onHcs); live.reverse().forEach((li) => $("log").prepend(li));
+}).catch(() => {});
+setInterval(loadState, 20000);
+try { const t = localStorage.getItem("insurable-tab"); if (t) document.querySelector(`nav button[data-tab="${t}"]`)?.click(); } catch {}
+}
 </script>
 </body>
 </html>
