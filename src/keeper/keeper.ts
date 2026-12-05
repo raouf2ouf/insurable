@@ -119,7 +119,7 @@ export async function replayLoan(paceMs = 120): Promise<void> {
     if (rescue && !liq.ok) {
       // the saving is only real once the loan has passed the moment it was liquidated on mainnet
       const policy = (await book()).find((x) => x.serial === serial);
-      const premiumUsd = Math.round(policy?.premiumUsd ?? 0);
+      const premiumUsd = Math.round(policy?.premiumUsd ?? 0); // whole dollars already for new policies; older book entries kept cents
       const net = PENALTY_USD - rescue.costUsd - premiumUsd;
       await rateAgent(policy?.buyer ?? "btc-borrower", serial, {
         value: net, tag1: "net-saving-usd", tag2: "morpho-loan-rescue",

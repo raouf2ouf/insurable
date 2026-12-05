@@ -45,4 +45,9 @@ export function priceCheck(premiumUsd: number, coverUsd: number): Check {
 }
 
 export const pct = (x: number) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;
+/**
+ * The one rounding of money: cover and premium are decided in whole dollars, once, when the decision is made. Everything after
+ * (the ticket, the HCS entry, the book, the HBAR premium, the rating) carries that number, so no two screens round differently.
+ */
+export const wholeDollars = (x: number) => Math.round(x);
 export const usd = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;

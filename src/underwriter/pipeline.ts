@@ -7,7 +7,7 @@ import { CHAINLINK_FEEDS, COMPOSED_SEED_CAP_USD, FEEDS, recipeId, reviewedMatch,
 import { chainlinkStaleness } from "../data/chainlink.js";
 import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
 import { dataExists, independentReading, lossValued, measurable, notControlled, notYetTriggered, type Check } from "../engine/checks.js";
-import { clampLoading, floorRate, pct, priceCheck, usd, type Floor } from "../engine/pricing.js";
+import { clampLoading, floorRate, pct, priceCheck, usd, wholeDollars, type Floor } from "../engine/pricing.js";
 import { capacity, recipeCapUsd, type CapacityResult } from "../engine/capacity.js";
 import { binance, dvol, ecbFx, llamaPool, morphoUtilization } from "../data/sources.js";
 import type { Receipt, Series } from "../data/series.js";
@@ -138,7 +138,7 @@ export async function underwrite(buyer: string, request: string, context: Record
     const res = await reserve();
     d.capacity = capacity(res.usd, await book(), family(r), cap);
     d.requestedCoverUsd = r.coverUsd;
-    d.coverUsd = Math.min(r.coverUsd, d.capacity.allowedUsd);
+    d.coverUsd = wholeDollars(Math.min(r.coverUsd, d.capacity.allowedUsd));
     const ok = d.coverUsd > 0;
     const capCheck: Check = {
       name: "capacity", pass: ok, by: "code",
@@ -172,7 +172,7 @@ export async function underwrite(buyer: string, request: string, context: Record
     const { loading, clamped } = clampLoading(lp.value.loading, d.composed);
     d.loading = { ...lp.value, applied: loading, clamped };
     step("model", `loading ×${loading.toFixed(2)}${clamped ? ` (model said ×${lp.value.loading}, clamped by code)` : ""}`, d.loading);
-    const premiumUsd = Math.max(1, d.coverUsd! * floor.rate * loading);
+    const premiumUsd = Math.max(1, wholeDollars(d.coverUsd! * floor.rate * loading));
     // 6. the price itself: above 25% of cover it is a prepaid payout, not insurance
     const pc = priceCheck(premiumUsd, d.coverUsd!);
     checks.push(pc);

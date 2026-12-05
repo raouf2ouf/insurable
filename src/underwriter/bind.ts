@@ -39,7 +39,7 @@ export async function logDecision(d: Decision): Promise<Logged> {
   const base = { q: d.id, buyer: d.buyer, sha256: decisionDigest(d), checks: Object.fromEntries(d.checks.map((c) => [c.name, c.pass])) };
   if (d.verdict === "quote") {
     return hcs(d.buyer, {
-      t: "quote", ...base, product: d.product, recipeId: d.recipeId, composed: d.composed, coverUsd: Math.round(d.coverUsd!), premiumUsd: Math.round(d.premiumUsd! * 100) / 100,
+      t: "quote", ...base, product: d.product, recipeId: d.recipeId, composed: d.composed, coverUsd: d.coverUsd!, premiumUsd: d.premiumUsd!,
       floor: Number(d.floor!.rate.toFixed(5)), loading: d.loading!.applied, backtest: d.backtest && `${d.backtest.hits}/${d.backtest.windows}`, term: d.recipe!.termDays,
     });
   }
