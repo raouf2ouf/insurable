@@ -844,7 +844,7 @@ function miniLine(L) {
 }
 const OUT = { refused: ["r", "Refused"], "not bought": ["w", "Quoted, not bought"], "walked away": ["w", "Walked away"], written: ["b", "Policy written"], rescued: ["b", "Rescued"], "paid out": ["b", "Paid out"], expired: ["w", "Expired"] };
 function whoCell(who, name, account, lane) {
-  const tag = who === "ours" ? `<span class="tag ours">our demo agent</span>` : who === "person" ? `<span class="tag person">person</span>` : `<span class="tag outside">outside agent</span>`;
+  const tag = who === "ours" ? `<span class="tag ours">ours</span>` : who === "person" ? `<span class="tag person">person</span>` : `<span class="tag outside">outside agent</span>`;
   return `<div class="w"><b>${esc(name)}</b>${account ? `<small class="mono">${esc(account)}</small>` : who === "ours" ? `<small class="mono">${esc(lane)}</small>` : ""}${tag}</div>`;
 }
 function renderLedger() {
@@ -875,7 +875,7 @@ function renderLedger() {
   $("repStrip").innerHTML = i ? `<b>ERC-8004 agent #${i.agentId}</b><span>${i.reputation?.clients ?? 0} client${i.reputation?.clients === 1 ? "" : "s"} gave feedback</span>` +
     (Object.keys(tags).length ? Object.entries(tags).map(([k, v]) => `<span>${esc(k)}: ${v.count} × ${k === "net-saving-usd" ? `mean ${usd(v.mean)}` : `mean ${Math.round(v.mean)}`}</span>`).join("") : `<span class="dim">no feedback yet</span>`) +
     `<a href="${esc(i.links.reputation)}" target="_blank" rel="noopener">registry</a>` : `<span class="dim">no ERC-8004 identity on this network</span>`;
-  $("ledgerNote").textContent = `${n(d.entries)} entries on HCS topic ${d.topic} · play money: $1 of cover = ${d.moneyScale} USD of HBAR`;
+  $("ledgerNote").textContent = `${n(d.entries)} entries on HCS topic ${d.topic} · play money: $1 of cover = ${d.moneyScale} USD of HBAR${d.network === "local" ? " · local node: people here pay with the local test wallet" : ""}`;
   // the rows: requests still on the line (live), then every decision on the log, newest first
   const live = [...lanes.entries()].filter(([lane, L]) => L.st[0] !== "todo" && !L.quote && !L.error).map(([lane, L]) => {
     const b = state.buyers.find((x) => x.handle === lane);

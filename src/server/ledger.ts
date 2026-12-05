@@ -94,6 +94,8 @@ export async function ledger() {
   const asked = load();
   const b = await book();
   const ours = new Map(BUYERS.map((x) => [x.handle, x]));
+  // a "person" paying from one of our demo buyers' accounts is us testing the person flow (src/human/testnet-check.ts), not a stranger
+  const ourAccounts = new Map(Object.entries(loadDeployment().buyers ?? {}).map(([h, a]) => [a.id, h]));
   const boundByQ = new Map<string, Entry["e"]>(), premiumByQ = new Map<string, Entry["e"]>();
   const rescued = new Set<number>(), paid = new Set<number>();
   const rescues: { serial: number; costUsd: number; link?: string }[] = [];
@@ -112,7 +114,10 @@ export async function ledger() {
     const a = asked[q];
     const agent = ours.get(lane);
     // before the store existed nothing outside called the API: our handles on the log are ours, "you-N" lanes are people
-    const who: Who = a?.who ?? (lane.startsWith("you-") ? "person" : agent ? "ours" : "outside");
+    const bound0 = boundByQ.get(q);
+    const account = a?.account ?? (bound0 ? String(bound0.to ?? bound0.payer ?? "") || undefined : undefined);
+    const ourTest = (a?.who ?? (lane.startsWith("you-") ? "person" : "")) === "person" && account && ourAccounts.has(account) ? ourAccounts.get(account)! : null;
+    const who: Who = ourTest ? "ours" : a?.who ?? (lane.startsWith("you-") ? "person" : agent ? "ours" : "outside");
     const checks = (e.checks ?? {}) as Record<string, boolean>;
     const stoppedAt = e.t === "refused" ? STATIONS.find((s) => checks[s] === false) ?? "no recipe" : undefined;
     const bound = boundByQ.get(q), prem = premiumByQ.get(q);
@@ -123,10 +128,10 @@ export async function ledger() {
     if (serial !== undefined) outcome = paid.has(serial) ? "paid out" : rescued.has(serial) ? "rescued" : pol?.status === "expired" ? "expired" : "written";
     rows.push({
       q, seq, at, link, who, lane,
-      name: who === "ours" && agent ? agent.name : who === "person" ? "A person" : `Outside agent "${lane.slice(0, 40)}"`,
-      account: a?.account ?? (bound ? String(bound.to ?? bound.payer ?? "") || undefined : undefined),
-      request: a?.request ?? (who === "ours" && agent ? agent.request : null),
-      words: a?.request ? "stored" : who === "ours" && agent ? "standing request" : null,
+      name: ourTest ? `Our test of the wallet flow (${ourTest}'s account)` : who === "ours" && agent ? agent.name : who === "person" ? "A person" : `Outside agent "${lane.slice(0, 40)}"`,
+      account,
+      request: a?.request ?? (who === "ours" && agent && !ourTest ? agent.request : null),
+      words: a?.request ? "stored" : who === "ours" && agent && !ourTest ? "standing request" : null,
       verdict: e.t === "quote" ? "quote" : "refuse", checks, stoppedAt,
       product: e.product as string | undefined, coverUsd: e.coverUsd as number | undefined, premiumUsd: e.premiumUsd as number | undefined,
       serial, outcome, premiumHbar: prem ? Number(prem.tinybars) / 1e8 : undefined, via: prem?.via as string | undefined,
