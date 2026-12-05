@@ -23,6 +23,7 @@ import { sendHbar, mirror } from "../hedera/client.js";
 import { party } from "../hedera/accounts.js";
 import { agentHedera } from "../underwriter/bind.js";
 import { walletBundle } from "../wallet/bundle.js";
+import { DEMO_TOKEN, ledger, markAccount, markWalked, remember, type Who } from "./ledger.js";
 import type { Bound } from "../underwriter/bind.js";
 
 const decisions = new Map<string, Decision>();
@@ -49,6 +50,7 @@ function writePolicy(d: Decision, pay: { payer: string; txId?: string; via: "x40
       const out = await bind(d, pay, account);
       if (d.recipe!.trigger.kind === "loan-ltv" && !isPerson(d)) await bindLoan(out.policy.serial, d.recipe!.termDays);
       bound.add(d.id);
+      if (account) markAccount(d.id, account.id);
       return out;
     } finally {
       binding.delete(d.id);
@@ -98,9 +100,10 @@ function json(res: ServerResponse, status: number, data: unknown, headers: Recor
   res.end(JSON.stringify(data, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
 
-export async function quote(buyer: string, request: string, context?: Record<string, unknown>): Promise<Decision> {
+export async function quote(buyer: string, request: string, context?: Record<string, unknown>, who: Who = "outside", account?: string): Promise<Decision> {
   const d = await underwrite(buyer, request, context, (s) => publish({ lane: buyer, kind: s.kind, title: s.title, detail: s.detail, link: s.link }));
   decisions.set(d.id, d);
+  remember({ id: d.id, lane: buyer, who, request, at: d.at, account });
   laneQuote.set(buyer, d.id);
   await logDecision(d).catch((e) => publish({ lane: buyer, kind: "error", title: `HCS log failed: ${(e as Error).message}` }));
   publish({ lane: buyer, kind: "quote", title: d.verdict === "quote" ? `quote ${d.id} ready` : `refusal ${d.id}`, detail: summary(d) });
@@ -164,7 +167,11 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/quote") {
       const b = await body(req);
-      const d = await quote(String(b.buyer ?? "anonymous"), String(b.request ?? ""), b.context as Record<string, unknown> | undefined);
+      // our demo agents carry this process's token; any other caller is an outside agent, whatever handle it sends
+      const who: Who = req.headers["x-insurable-demo"] === DEMO_TOKEN ? "ours" : "outside";
+      const handle = String(b.buyer ?? "anonymous").slice(0, 60), request = String(b.request ?? "");
+      if (who === "outside") publish({ lane: handle, kind: "buyer", title: `outside agent "${handle}" asks: "${request.slice(0, 300)}"`, detail: { request: request.slice(0, 600) } });
+      const d = await quote(handle, request, b.context as Record<string, unknown> | undefined, who);
       return json(res, 200, summary(d));
     }
     const m = url.pathname.match(/^\/api\/bind\/([\w-]+)$/);
@@ -226,7 +233,7 @@ const server = createServer(async (req, res) => {
       publish({ lane, kind: "buyer", title: `you ask: "${request}"`, detail: { request, account: account ?? null } });
       started();
       // the words go to the model as a request to read; only code checks, caps and the reviewed contract decide what is written
-      quote(lane, request)
+      quote(lane, request, undefined, "person", account)
         .catch((e) => publish({ lane, kind: "error", title: `underwriting failed: ${(e as Error).message.slice(0, 200)}` }))
         .finally(finished);
       return json(res, 202, { lane, left: v.left });
@@ -234,6 +241,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/limits") {
       return json(res, 200, { left: left(String(url.searchParams.get("session") ?? "none")), limits: LIMITS });
     }
+    if (req.method === "GET" && url.pathname === "/api/ledger") return json(res, 200, await ledger());
     if (req.method === "GET" && url.pathname === "/api/hcs/recent") {
       // the log as the mirror node has it, so the page shows history after a server restart (the event stream starts empty)
       type Msg = { sequence_number: number; consensus_timestamp: string; message: string; chunk_info?: { initial_transaction_id?: { account_id: string; transaction_valid_start: string } } };
@@ -362,6 +370,11 @@ const server = createServer(async (req, res) => {
     publish({ lane: "server", kind: "error", title: (e as Error).message.slice(0, 300) });
     json(res, 500, { error: (e as Error).message });
   }
+});
+
+// an agent that read its quote and declined the price: recorded so the ledger can say "walked away"
+subscribe((e) => {
+  if (e.kind === "buyer" && /walks away/.test(e.title)) { const q = laneQuote.get(e.lane); if (q) markWalked(q); }
 });
 
 server.listen(config.port, async () => {

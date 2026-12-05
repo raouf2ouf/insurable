@@ -5,6 +5,7 @@ import { publish } from "../bus.js";
 import { buyer } from "./buyers.js";
 import { buyerKeys, loadDeployment } from "../hedera/deployments.js";
 import { payingFetch } from "../x402/index.js";
+import { DEMO_TOKEN } from "../server/ledger.js";
 
 const BASE = () => `http://127.0.0.1:${config.port}`;
 
@@ -14,7 +15,7 @@ export async function runBuyer(handle: string): Promise<void> {
   const acct = dep.buyers[handle];
   const key = buyerKeys()[handle];
   publish({ lane: handle, kind: "buyer", title: `${b.name} (${acct?.id}) asks: "${b.request}"` });
-  const q = await (await fetch(`${BASE()}/api/quote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ buyer: handle, request: b.request, context: b.context }) })).json() as {
+  const q = await (await fetch(`${BASE()}/api/quote`, { method: "POST", headers: { "content-type": "application/json", "x-insurable-demo": DEMO_TOKEN }, body: JSON.stringify({ buyer: handle, request: b.request, context: b.context }) })).json() as {
     id: string; verdict: string; premiumUsd?: number; coverUsd?: number; error?: string;
   };
   if (q.error) throw new Error(q.error);
