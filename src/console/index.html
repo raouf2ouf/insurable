@@ -128,7 +128,7 @@ h2 .dim{font-weight:500}
 .map .out small{display:block;font-weight:500;color:var(--dim)}
 .out.q{color:var(--amber)}.out.b{color:var(--green-ink)}.out.r{color:var(--red-ink)}.out.w{color:var(--dim)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:18px}
-.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13.5px;display:grid;gap:6px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13.5px;display:grid;gap:6px;align-content:start}
 .card .t{font-weight:700}
 .card .q{color:var(--dim);font-style:italic}
 .card .v{font-weight:700}
@@ -148,7 +148,10 @@ h2 .dim{font-weight:500}
 .feed .error{color:var(--red-ink)}
 .feed .reputation{color:var(--violet)}
 .limits{margin-top:14px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13.5px}
-.limits li{margin:2px 0}
+.limits{list-style:none}
+.limits li{margin:3px 0;padding-left:14px;position:relative}
+.limits li+li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--amber)}
+.limits li:first-child{padding-left:0}
 .split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
 /* log */
 .log{list-style:none;margin:0;padding:0}
@@ -367,10 +370,8 @@ function mapRow(who, sub, L) {
   for (let i = 0; i < 11; i++) {
     const v = L.st[i]; const c = `var(${STATIONS[i].c})`;
     let cls = "cell";
-    const reached = v === "pass" || v === "fail" || i < L.at || (i === L.at);
-    if (refused && i > L.at) cls += "";
-    else if (reached && i > 0 && L.st[0] !== "todo") cls += " on";
-    else if (i === 0 && L.st[0] !== "todo") cls += " on";
+    const reached = L.st[0] !== "todo" && (v === "pass" || (!L.verdict && i <= L.at));
+    if (!(refused && i > L.at) && reached) cls += " on";
     if (v === "fail") cls += " fail";
     if (i === L.at && L.st[0] !== "todo" && !refused && L.verdict !== "bound" && !L.walked && !L.error) cls += " now";
     if (refused && i === L.at) cls = "cell half fail";
@@ -447,7 +448,7 @@ function onKeeper(e) {
   feedLine(claim ? $("claimFeed") : $("keeper"), e);
   if (e.kind === "rescue" && e.detail?.costUsd != null) { $("savedV").textContent = `−${usd(e.detail.costUsd)}`; $("savedS").textContent = `all in: agent fee ${usd(e.detail.feeUsdc)} + pool fees and impact; the loan stays open`; }
   if (e.title.startsWith("outside liquidator tries")) $("savedS").textContent = `12:55 UTC: an outside liquidator tries, ${e.title.split(": ").slice(1).join(": ")}`;
-  if (e.kind === "payout") { const m = e.title.match(/avg ([\d.]+)/); if (m) $("cAvg").textContent = m[1]; const p = e.title.match(/([\d.]+) HBAR/); $("cPaid").textContent = p ? `${p[1]} HBAR` : "paid"; $("cPaidS").textContent = "the contract checked the readings itself"; }
+  if (e.kind === "payout") { const m = e.title.match(/avg ([\d.]+)/); if (m) $("cAvg").textContent = m[1]; $("cPaid").innerHTML = e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener" style="color:inherit">paid</a>` : "paid"; $("cPaidS").textContent = "the contract checked the readings itself"; }
 }
 
 // ------------------------------------------------------------ the log

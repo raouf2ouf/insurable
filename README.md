@@ -28,7 +28,34 @@ npm install && echo 'BASE_RPC_URL=<archive RPC for Base>' >> .env
 npm run demo          # Hedera local node + setup + contracts + server; open http://localhost:4402
 ```
 
-Needs Docker, Node 22, Foundry, and the `claude` CLI logged in. Then click the four buttons in order. [DEMO.md](DEMO.md) is the script; Ctrl-C stops everything.
+Needs Docker, Node 22, Foundry, and the `claude` CLI logged in. The console opens on **Ask**: type a risk in your own words and watch it ride the seven checks. The other three tabs run the scripted showcase (loan rescue, ten buyer agents, depeg claim). [DEMO.md](DEMO.md) is the video script; Ctrl-C stops everything.
+
+![The Ask tab: a request has passed the seven checks, been priced, paid over x402 and written as policy NFT #4](docs/screenshots/ask-bound.png)
+
+### Ask it yourself
+
+A person, not only our agents, can use Insurable:
+
+1. **Ask** in plain words. Asking is free, and limited per browser session, per IP and per wallet (6, 12 and 6 an hour by default; `ASK_*` in `.env`). The text is untrusted input to the model. The model can only pick a recipe from the schema; code runs the checks, prices, caps and binds as for any agent.
+2. **Watch** the request ride the line: your words, the seven checks (code stops at the first failure and the station turns red), priced, paid, policy NFT. Every research step shows its source.
+3. **Get** a ticket (cover, term, premium and premium as a share of the cover, the backtest, the model's loading and its reason) or a refusal naming the failed check, with an alternative it can write.
+4. **Pay** from your own Hedera testnet wallet over x402:
+   - The page builds the premium transfer for one node, with Blocky402's fee payer.
+   - The wallet signs it over WalletConnect (`hedera_signTransaction`) and does not submit it.
+   - The server verifies the payment, writes the policy, then settles.
+   - The policy NFT goes to the paying account.
+
+The page handles each wallet state on screen: not connected, wrong network, account unknown to the mirror node, policy token not linked (one click to link it, before anything is charged), not enough HBAR (with the faucet link), declined in the wallet, signature expired. Every wait has a way out. If the wallet path fails, **pay by plain transfer** (labelled *not x402*): send the exact amount with the memo shown. The server watches the mirror node, writes the policy when the transfer arrives, and refunds automatically if the sender, the amount or the bind is wrong, or if the quote was already bought.
+
+On the local node no real wallet can connect, so the page offers a **local test wallet**, labelled as such. It is a fresh account with no token links, and it signs exactly what a real wallet would sign. `npm run selftest:person` runs the whole person flow against a running local server through the page's own wallet code. It covers refusal before the token link, the token link, the x402 payment, the NFT on the mirror node, a second payment refused, the plain transfer, and the automatic refund.
+
+On testnet the wallet needs `WALLETCONNECT_PROJECT_ID` in `.env` (a free Reown project). HashPack is found through its browser extension, or paired by QR code from the phone.
+
+| Refused, the failed check named | Link the token before paying | Plain transfer, not x402 |
+|---|---|---|
+| ![](docs/screenshots/ask-refused.png) | ![](docs/screenshots/ask-link-token.png) | ![](docs/screenshots/ask-plain-transfer.png) |
+| **Ten buyers** on the same line | **Loan rescue**: −$12,139 instead of −$33,234 | **Depeg claim** paid by the contract |
+| ![](docs/screenshots/board.png) | ![](docs/screenshots/loan-rescue.png) | ![](docs/screenshots/depeg-claim.png) |
 
 ### On Hedera testnet
 
@@ -53,7 +80,7 @@ To run it on testnet yourself: put `HEDERA_OPERATOR_ID` and `HEDERA_OPERATOR_KEY
 
 ## What it does
 
-1. A buyer agent describes a risk in words (`POST /api/quote`, free).
+1. A buyer agent describes a risk in words (`POST /api/quote`, free), or a person types it on the Ask tab (`POST /api/ask`, rate-limited).
 2. The model maps the words onto a **recipe** built from shared primitives: trigger source, condition, payout, cap, term and exclusions.
 3. Code runs seven checks and refuses at the first failure, naming it:
    1. measurable trigger;
@@ -66,7 +93,7 @@ To run it on testnet yourself: put `HEDERA_OPERATOR_ID` and `HEDERA_OPERATOR_KEY
 4. Code researches free public data (with a receipt per fetch) and backtests the recipe over every past window of the same length.
 5. Code sets the price floor. The model adds a loading of 1.2–3.0× with a written reason; code clamps it.
 6. Code caps the cover by the reserve, by 40% of the reserve per trigger family, and by the recipe's capacity. A recipe nobody has written before starts at $2,500 and doubles per clean settlement logged on HCS.
-7. The buyer pays the premium over **x402**. The agent verifies the payment, binds the policy, then settles, so a failed bind never charges the buyer.
+7. The buyer pays the premium over **x402**, an agent with its own key or a person from their wallet. The agent verifies the payment, binds the policy, then settles, so a failed bind never charges the buyer. A person's account is checked for the NFT token link before anything is written.
 8. Binding mints an **HTS** NFT to the buyer and clones the one reviewed **policy template**, which holds the full cap. Every quote, refusal, bind, premium, rescue and settlement is logged on **HCS**.
 9. Settlement uses no model:
    - Price policies verify signed Pyth readings and pay automatically.
@@ -108,7 +135,9 @@ The model never writes code in a money path. Every product, however new, is an i
 | `src/underwriter/bind.ts` | HTS mint, `CoverFactory.write`, HCS log |
 | `src/x402/index.ts` | x402 gate (verify → bind → settle) and the buyers' paying fetch, with the official `@x402/hedera` scheme |
 | `src/keeper/` | Base fork, real Chainlink rounds of 2026-12-03, rescue planning on Uniswap QuoterV2, depeg claim replay |
-| `src/server/main.ts`, `src/console/index.html` | API and the live console (SSE) |
+| `src/server/main.ts`, `src/console/index.html` | API and the console (SSE): Ask, Loan rescue, Ten buyers, Depeg claim, and the HCS log |
+| `src/human/` | The person flow: rate limits (`limits.ts`), account readiness from the mirror node (`account.ts`), the plain-transfer fallback with refunds (`transfer.ts`), the local test wallet (`devwallet.ts`), and the end-to-end self-test (`selftest.ts`) |
+| `src/wallet/` | The page's wallet code (`browser.ts`): WalletConnect to Hedera wallets, the one-node x402 transfer, token association. `bundle.ts` builds it with esbuild when the server starts. |
 | `src/demo/` | Buyer agents and their requests |
 
 ## Uniswap: where it is used
@@ -154,7 +183,13 @@ Two machine quirks are handled for you:
 - The node's package is copied to the system temp folder, because Docker Desktop on macOS cannot mount folders under `~/Documents`.
 - If another Docker network already uses `172.27.0.0/16`, the node moves to `10.77.0.0/16`.
 
-The console has four buttons: the loan request, the crash replay, the board of ten requests, and the depeg claim. `npm run ask -- <buyer>` underwrites one request in the terminal. `npm run replay` runs the loan rescue alone.
+The console has four tabs:
+- **Ask**: a person's own request.
+- **Loan rescue**: the loan request, then the crash replay.
+- **Ten buyers**: the board of ten requests.
+- **Depeg claim**: the depeg payout.
+
+`npm run ask -- <buyer>` underwrites one request in the terminal. `npm run replay` runs the loan rescue alone. `npm run selftest:person` tests the person flow against a running local server.
 
 ### Settings (`.env`, never committed)
 
@@ -166,6 +201,8 @@ The console has four buttons: the loan request, the crash replay, the board of t
 | `MODEL_BACKEND`, `MODEL` | `cli` (default, the `claude` CLI) or `api`; default model `claude-opus-5-5` |
 | `ANTHROPIC_API_KEY_UNDERWRITER` | Switches the backend to the API |
 | `MONEY_SCALE` | Play-money scale from USD cover to HBAR reserved (default 0.0001 local, 0.00005 testnet) |
+| `WALLETCONNECT_PROJECT_ID` | Reown project id for wallets on testnet; without it the page offers only the plain transfer |
+| `ASK_PER_SESSION_HOUR`, `ASK_PER_IP_HOUR`, `ASK_PER_ACCOUNT_HOUR`, `ASK_GLOBAL_HOUR`, `ASK_CONCURRENT` | Limits on the Ask tab (defaults 6, 12, 6, 60 an hour, 2 at once) |
 
 ## Real vs simulated
 
@@ -174,7 +211,8 @@ The console has four buttons: the loan request, the crash replay, the board of t
 | Model decisions and reasons; all market data and history, with receipts | `npm run demo` uses a local Hedera node; the same flow ran on Hedera testnet with Blocky402 as facilitator ([links](#on-hedera-testnet)) |
 | x402 with the official client and facilitator; HCS, HTS, contracts, payouts | Base runs on an anvil fork of mainnet. The loan, Morpho, the Uniswap pools and the Chainlink rounds are all real. |
 | The rescue on real Uniswap liquidity (on the fork) | Pyth readings come from MockPyth, because Hermes needs an API key. The depeg claim replays 2023-03-11 prices. |
-| | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR locally, $0.00005 on testnet). |
+| A person's payment from their own wallet: the same x402 path, same server checks | Buyers are our agents. Money is scaled ($1 of cover reserves $0.0001 of HBAR locally, $0.00005 on testnet). |
+| | On the local node the person's wallet is the labelled local test wallet. A real wallet (HashPack) works only on testnet, and has not paid there yet: it needs a WalletConnect project id. |
 
 ## Agent identity and reputation (ERC-8004)
 
@@ -229,9 +267,11 @@ Pools found on 2026-12-03:
 - No history for `evm-event` (pause, governance) and `public-feed` triggers. They are refused at "data to price it". Chainlink staleness (`oracle-stale`) is built, backtested on every round of the feed since 2024.
 - No Base Sepolia deployment; the fork shows the real case.
 - Uniswap v4 hops are present but not exercised (v3 qualifies for the prize).
+- No cap on premium against cover: a request whose strike sits close to today's price gets a quote near the cover itself (98% in one test, 77.7% for the board's market maker). The ticket shows the share. An agent buyer walks away above 10%; a person has to read it.
 
 ## Credits and AI use
 
 - `contracts/src/vendor/`: from Raouf's lw-platform, see `contracts/src/vendor/README.md`.
 - Minimal Pyth interface: Apache-2.0.
+- The Hedera wallet extension discovery messages (`hedera-extension-*`) follow `@hashgraph/hedera-wallet-connect` (Apache-2.0). The client itself is written on `@walletconnect/sign-client`.
 - See `AI_USAGE.md` for how each file was made, and `FEEDBACK.md` for Uniswap developer feedback.

@@ -42,7 +42,10 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 | `src/evm/chains.ts` | Written by Claude Code |
 | `src/x402/index.ts` | Written by Claude Code on the official `@x402/core` and `@x402/hedera` packages |
 | `src/keeper/fetch-rounds.ts`, `fork.ts`, `keeper.ts` | Written by Claude Code |
-| `src/server/main.ts`, `src/console/index.html` | Written by Claude Code |
+| `src/server/main.ts` | Written by Claude Code |
+| `src/console/index.html` | Written by Claude Code. Rewritten on 2026-12-05 in the "Seven stops" direction, which Raouf picked from two mockups. |
+| `src/human/limits.ts`, `account.ts`, `transfer.ts`, `devwallet.ts`, `selftest.ts` | Written by Claude Code (the person flow: rate limits, account readiness, the plain-transfer fallback, the local test wallet, the self-test). Raouf decided on the fallback "plain transfer, labelled not x402". |
+| `src/wallet/browser.ts`, `bundle.ts`, `shims.ts` | Written by Claude Code on `@walletconnect/sign-client`, `@hiero-ledger/sdk` and `@x402/core`. The extension discovery messages follow `@hashgraph/hedera-wallet-connect` (Apache-2.0); no code was copied from it. |
 | `src/identity/erc8004.ts` | Written by Claude Code: registration file, setup deploy, buyer feedback, reputation reads | |
 | `src/demo/up.ts` | Written by Claude Code: the one-command local demo | |
 | `src/demo/buyers.ts`, `agents.ts`, `ask.ts`, `loan-replay.ts` | Written by Claude Code. The board requests (including "cover my startup failing") follow Raouf's brief. |
@@ -62,6 +65,7 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 |---|---|---|
 | `docs/DESIGN.md` | Drafted by Claude Code from Raouf's research notes and the checks it ran; rewritten on 2026-12-03 for the recipe scope | Direction and the scope change from Raouf |
 | `docs/design-page/index.html` | HTML version of `DESIGN.md` by Claude Code, published as a private claude.ai page | Same |
+| `docs/screenshots/*.png` | Taken by Claude Code with headless Chromium from the running local demo | |
 | `README.md`, `DEMO.md`, `FEEDBACK.md`, `AI_USAGE.md` | Written by Claude Code. `FEEDBACK.md` is limited to friction actually hit while building. | Raouf records the video and submits the Uniswap form |
 
 Planning artifacts: `docs/DESIGN.md` is the spec this build follows. It is committed, as ETHGlobal asks for spec-driven work.
