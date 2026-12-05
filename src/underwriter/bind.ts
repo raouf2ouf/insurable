@@ -97,11 +97,15 @@ export interface Bound {
   links: { label: string; url: string; chain: string }[];
 }
 
-export async function bind(d: Decision, x402: { txId?: string; payer: string }): Promise<Bound> {
+/**
+ * Writes the policy for a paid quote. `buyer` is the account that receives the NFT and any payout: a person's wallet (the account
+ * that paid, read from the payment, never from the model or the request text), or one of the demo buyer agents by default.
+ */
+export async function bind(d: Decision, x402: { txId?: string; payer: string; via?: "x402" | "transfer" }, buyer?: { id: string; evm: Hex }): Promise<Bound> {
   if (d.verdict !== "quote") throw new Error("only a quote can be bound");
   const dep = loadDeployment();
   const agent = party("agent");
-  const buyerAcct = dep.buyers[d.buyer];
+  const buyerAcct = buyer ?? dep.buyers[d.buyer];
   if (!buyerAcct) throw new Error(`no Hedera account for buyer ${d.buyer}`);
   const links: Bound["links"] = [];
   const lane = d.buyer;
@@ -152,13 +156,13 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string }):
   publish({ lane, kind: "bind", title: `policy NFT #${minted.serial} sent to ${buyerAcct.id}`, link: sent.link, chain: "hedera" });
 
   const policy: BoundPolicy = {
-    quoteId: d.id, buyer: d.buyer, serial: minted.serial, contract: policyAddr, title: d.recipe!.title, recipeId: d.recipeId!, family: family(d.recipe!),
+    quoteId: d.id, buyer: d.buyer, holder: buyerAcct.id, via: x402.via ?? "x402", serial: minted.serial, contract: policyAddr, title: d.recipe!.title, recipeId: d.recipeId!, family: family(d.recipe!),
     coverUsd: d.coverUsd!, premiumUsd: d.premiumUsd!, capHbar, status: "active", boundAt: new Date(now * 1000).toISOString(), endsAt: new Date((now + d.recipe!.termDays * 86400) * 1000).toISOString(),
   };
   const b = await book();
   b.push(policy);
   await saveBook(b);
-  const l = await hcs(lane, { t: "bound", q: d.id, serial: minted.serial, policy: policyAddr, recipeId: d.recipeId, capHbar: Number(capHbar.toFixed(4)), x402: x402.txId ?? null, payer: x402.payer });
+  const l = await hcs(lane, { t: "bound", q: d.id, serial: minted.serial, policy: policyAddr, recipeId: d.recipeId, capHbar: Number(capHbar.toFixed(4)), x402: x402.txId ?? null, payer: x402.payer, to: buyerAcct.id, via: x402.via ?? "x402" });
   links.push({ label: `HCS #${l.sequence} bound`, url: l.link, chain: "hedera" });
   return { policy, links };
 }

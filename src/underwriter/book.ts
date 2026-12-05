@@ -21,6 +21,8 @@ export interface BoundPolicy extends BookPolicy {
   boundAt: string;
   endsAt: string;
   premiumTx?: string; // the x402 settlement (Hedera transaction id)
+  holder?: string; // the Hedera account holding the NFT and receiving any payout
+  via?: "x402" | "transfer"; // how the premium arrived: x402 (Blocky402 or local facilitator) or a plain transfer with the quote id as memo
 }
 
 export async function book(): Promise<BoundPolicy[]> {
