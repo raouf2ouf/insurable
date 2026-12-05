@@ -22,7 +22,8 @@
     "demo:down": "tsx src/demo/up.ts --down",
     "selftest:person": "tsx src/human/selftest.ts",
     "check:person-testnet": "NETWORK=testnet tsx src/human/testnet-check.ts",
-    "test:ts": "vitest run --dir test"
+    "test:ts": "vitest run --dir test",
+    "links": "tsx src/tools/code-links.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

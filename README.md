@@ -175,9 +175,9 @@ Every rescue sells the borrower's cbBTC for USDC on **Uniswap v3** on Base, thro
 
 | Step | File and line |
 |---|---|
-| The rescue entry point: repays debt with the proceeds of `Sale[]` | [`contracts/src/RescueRight.sol#L150`](contracts/src/RescueRight.sol#L150) |
-| Each sale slice is sold through the swap path | [`contracts/src/RescueRight.sol#L201`](contracts/src/RescueRight.sol#L201) |
-| The price bound on the combined Uniswap output (≤3% under the oracle, else `SoldTooCheap`) | [`contracts/src/RescueRight.sol#L205`](contracts/src/RescueRight.sol#L205), [`#L209`](contracts/src/RescueRight.sol#L209) |
+| The rescue entry point: repays debt with the proceeds of `Sale[]` | [`contracts/src/RescueRight.sol#L154`](contracts/src/RescueRight.sol#L154) |
+| Each sale slice is sold through the swap path | [`contracts/src/RescueRight.sol#L206`](contracts/src/RescueRight.sol#L206) |
+| The price bound on the combined Uniswap output (≤3% under the oracle, else `SoldTooCheap`) | [`contracts/src/RescueRight.sol#L210`](contracts/src/RescueRight.sol#L210), [`#L217`](contracts/src/RescueRight.sol#L217) |
 | Hop dispatch: v3 through the router, v4 through the PoolManager | [`contracts/src/vendor/LiquidatorBase.sol#L199`](contracts/src/vendor/LiquidatorBase.sol#L199) |
 | The Uniswap v3 call: `ISwapRouter02.exactInputSingle` | [`contracts/src/vendor/LiquidatorBase.sol#L233`](contracts/src/vendor/LiquidatorBase.sol#L233), sent at [`#L250`](contracts/src/vendor/LiquidatorBase.sol#L250) |
 | The Uniswap v4 path (`unlock`, `swap`, `settle`, `take`): present in the vendored base, not used by the demo | [`contracts/src/vendor/LiquidatorBase.sol#L256`](contracts/src/vendor/LiquidatorBase.sol#L256) |
@@ -187,6 +187,8 @@ Every rescue sells the borrower's cbBTC for USDC on **Uniswap v3** on Base, thro
 | Sizing from quotes: repay amount and sale size, iterated on the quoted loss | [`src/keeper/fork.ts#L192`](src/keeper/fork.ts#L192) |
 | The sales handed to the contract (venue UniV3, fee tier per slice) | [`src/keeper/fork.ts#L217`](src/keeper/fork.ts#L217), [`#L220`](src/keeper/fork.ts#L220) |
 | Fork test: the same two-pool rescue in Foundry | [`contracts/test/ForkReplay.t.sol#L86`](contracts/test/ForkReplay.t.sol#L86), [`#L92`](contracts/test/ForkReplay.t.sol#L92) |
+
+The line numbers are checked against the source by `npm run test:ts` (`test/code-links.test.ts`); `npm run links` rewrites them after code moves.
 
 Feedback from building this is in [`FEEDBACK.md`](FEEDBACK.md).
 
