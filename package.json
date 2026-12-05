@@ -24,9 +24,12 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
     "@hiero-ledger/sdk": "^2.91.0",
+    "@walletconnect/sign-client": "2.26.1",
     "@x402/core": "^2.33.0",
     "@x402/fetch": "^2.33.0",
     "@x402/hedera": "^2.33.0",
+    "esbuild": "0.28.2",
+    "qrcode": "1.5.4",
     "viem": "^2.58.8",
     "zod": "^3.25.76",
     "zod-to-json-schema": "^3.25.2"
@@ -34,6 +37,7 @@
   "devDependencies": {
     "@hashgraph/hedera-local": "2.40.2",
     "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
