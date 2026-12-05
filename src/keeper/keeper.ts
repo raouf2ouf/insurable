@@ -48,25 +48,40 @@ export async function prepareLoanFork(): Promise<LoanDemo> {
   return demo;
 }
 
+/** The policy whose rescue right is registered on this fork: the replay rescues under it and rates with its premium. */
+let coverSerial: number | null = null;
+
 /** Binding the loan line on the Base side: the borrower authorizes the narrow rescue contract; the agent registers the cover. */
 export async function bindLoan(serial: number, termDays: number) {
   const d = await prepareLoanFork();
   const a = await authorizeAsBorrower(d.rescue);
   publish({ lane, kind: "bind", chain: "base-fork", title: `borrower authorized rescue contract ${short(d.rescue)} in Morpho (signature simulated on the fork)`, detail: { tx: a } });
   const s = await setCover(d.rescue, serial, termDays);
-  publish({ lane, kind: "bind", chain: "base-fork", title: `rescue right registered: act at ${RESCUE.triggerLtv}% LTV, end between ${RESCUE.minAfterLtv}% and ${RESCUE.maxAfterLtv}%, fee ${RESCUE.feeBps / 100}%, sale within ${RESCUE.maxSlippageBps / 100}% of the oracle`, detail: { tx: s }, link: forkLink(s) });
+  coverSerial = serial;
+  publish({ lane, kind: "bind", chain: "base-fork", title: `rescue right for policy #${serial} registered: act at ${RESCUE.triggerLtv}% LTV, end between ${RESCUE.minAfterLtv}% and ${RESCUE.maxAfterLtv}%, fee ${RESCUE.feeBps / 100}%, sale within ${RESCUE.maxSlippageBps / 100}% of the oracle`, detail: { tx: s }, link: forkLink(s) });
 }
 
 let replaying = false;
 
-/** Replays the real Chainlink rounds of 2026-12-03 and lets the keeper do its job. `paceMs`: delay between rounds on screen. */
-export async function replayLoan(serial: number, paceMs = 120): Promise<void> {
+/**
+ * Replays the real Chainlink rounds of 2026-12-03 and lets the keeper do its job. `paceMs`: delay between rounds on screen.
+ * It rescues under the policy whose rescue right is on the fork: the one button 1 just wrote. After a server restart (fresh fork,
+ * no right registered yet) it registers the newest active loan policy in the book, so the rescue, the HCS entry and the rating
+ * all name the same policy.
+ */
+export async function replayLoan(paceMs = 120): Promise<void> {
   if (replaying) return;
   replaying = true;
   try {
     const d = await prepareLoanFork();
+    if (coverSerial === null) {
+      const p = (await book()).filter((x) => x.buyer === "btc-borrower" && x.status === "active").sort((a, b) => b.serial - a.serial)[0];
+      if (!p) throw new Error("no active loan policy: press 1 first");
+      await bindLoan(p.serial, Math.max(1, Math.ceil((Date.parse(p.endsAt) - Date.now()) / 86_400_000)));
+    }
+    const serial = coverSerial!;
     const { rounds } = loadRounds();
-    publish({ lane, kind: "keeper", chain: "base-fork", title: `replaying ${rounds.length} real Chainlink BTC/USD rounds, 09:38 to 12:55 UTC` });
+    publish({ lane, kind: "keeper", chain: "base-fork", title: `replaying ${rounds.length} real Chainlink BTC/USD rounds, 09:38 to 12:55 UTC, under policy #${serial}` });
     let rescued = false;
     let rescue: { costUsd: number; tx: string; hcs: number; ltvBefore: number; ltvAfter: number } | null = null;
     for (const r of rounds.slice(1)) {

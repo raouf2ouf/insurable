@@ -355,8 +355,7 @@ const server = createServer(async (req, res) => {
       return json(res, 202, { started: "board" });
     }
     if (req.method === "POST" && url.pathname === "/api/demo/loan/replay") {
-      const p = (await book()).find((x) => x.buyer === "btc-borrower" && x.status === "active");
-      replayLoan(p?.serial ?? 0).catch((e) => publish({ lane: "keeper", kind: "error", title: (e as Error).message }));
+      replayLoan().catch((e) => publish({ lane: "keeper", kind: "error", title: (e as Error).message }));
       return json(res, 202, { started: "replay" });
     }
     if (req.method === "POST" && url.pathname === "/api/demo/depeg/claim") {
