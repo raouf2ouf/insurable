@@ -9,6 +9,8 @@ import { clientFor, logToHcs, mintPolicy, sendNft, type Logged } from "../hedera
 import { loadDeployment } from "../hedera/deployments.js";
 import { artifact, hederaClients, WEIBAR_PER_TINYBAR } from "../evm/chains.js";
 import { FEEDS } from "../engine/recipe.js";
+import { describeTrigger } from "../engine/checks.js";
+import { RESCUE } from "./loan.js";
 import { book, reserve, saveBook, usdToHbar, type BoundPolicy } from "./book.js";
 import { FAMILY_SHARE_MAX } from "../engine/capacity.js";
 import { family, type Decision } from "./pipeline.js";
@@ -91,6 +93,29 @@ function terms(d: Decision, serial: number, buyerEvm: Hex, capTinybar: bigint, n
     attester: (price ? "0x0000000000000000000000000000000000000000" : party("keeper").evm) as Hex,
     pyth: (price ? dep.pyth : "0x0000000000000000000000000000000000000000") as Hex,
   };
+}
+
+/**
+ * What the policy pays and when, in one sentence, from the same fields terms() writes into the policy contract (CoverPolicy.sol):
+ * the kind of proof (Pyth-signed readings checked by the contract, or a named attester), the condition, the payout formula and
+ * the cap. Shown on every quote card, so the words on screen are the contract's terms, not the model's.
+ */
+export function paysWhen(d: Decision): string {
+  const r = d.recipe!;
+  const t = r.trigger, c = r.condition;
+  const days = `${r.termDays} day${r.termDays === 1 ? "" : "s"}`;
+  const cap = usd(d.coverUsd ?? r.coverUsd);
+  const cmp = c.cmp === "below" ? "below" : "above";
+  if (t.kind === "loan-ltv") {
+    return `If this loan is liquidated on Morpho anyway (LTV past the ${c.threshold}% LLTV) within ${days}, the policy contract pays the liquidation penalty reported by the agent's keeper (${party("keeper").id}), with the liquidation transaction as evidence, up to ${cap}. Before that, the rescue right lets the keeper bring the loan from ${RESCUE.triggerLtv}% back to ${RESCUE.targetLtv}% LTV, for ${RESCUE.feeBps / 100}% of the debt it repays.`;
+  }
+  const amount = r.payout.kind === "fixed" ? `the full ${cap}` : r.payout.kind === "linear" ? `${usd(r.notionalUsd ?? d.coverUsd ?? r.coverUsd)} × (${c.cmp === "below" ? `${r.payout.ref} − reading` : `reading − ${r.payout.ref}`}) / ${r.payout.ref}, up to ${cap}` : `the reported loss, up to ${cap}`;
+  if (t.kind === "price") {
+    const px = (x: number) => (x >= 10 ? usd(x) : `$${x}`);
+    const when = c.mode === "average" ? `the average of Pyth-signed ${t.feed} prices over ${c.windowHours}h is ${cmp} ${px(c.threshold)}` : `a Pyth-signed ${t.feed} price is ${cmp} ${px(c.threshold)}`;
+    return `Pays ${amount} if ${when} at any time in the next ${days}. Anyone can claim with the signed prices; the policy contract checks them itself (MockPyth on ${config.network}).`;
+  }
+  return `Pays ${amount} if the agent's keeper (${party("keeper").id}) reports ${describeTrigger(r)} within ${days}, with public evidence logged on HCS; the policy contract checks the reported reading against the threshold.`;
 }
 
 export interface Bound {

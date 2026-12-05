@@ -6,7 +6,7 @@ import { ROOT, config, scaleName } from "../config.js";
 import { usd } from "../engine/pricing.js";
 import { publish, subscribe, past } from "../bus.js";
 import { underwrite, type Decision } from "../underwriter/pipeline.js";
-import { bind, hcs, logDecision, premiumTinybars } from "../underwriter/bind.js";
+import { bind, hcs, logDecision, paysWhen, premiumTinybars } from "../underwriter/bind.js";
 import { gate, requirements, settle } from "../x402/index.js";
 import { loadDeployment } from "../hedera/deployments.js";
 import { book, reserve, saveBook } from "../underwriter/book.js";
@@ -116,7 +116,7 @@ function summary(d: Decision) {
     id: d.id, buyer: d.buyer, verdict: d.verdict, summary: d.summary, product: d.product, composed: d.composed, recipe: d.recipe, recipeId: d.recipeId,
     checks: d.checks, backtest: d.backtest, floor: d.floor, loading: d.loading, premiumUsd: d.premiumUsd, coverUsd: d.coverUsd, requestedCoverUsd: d.requestedCoverUsd,
     capacity: d.capacity, counter: d.counter, loan: d.loan && { ...d.loan, gapSeries: undefined, gapRecipe: undefined, receipts: undefined }, research: d.research,
-    basisRisk: d.basisRisk, model: d.model,
+    basisRisk: d.basisRisk, model: d.model, paysWhen: d.verdict === "quote" ? paysWhen(d) : null,
   };
 }
 

@@ -83,6 +83,7 @@ h2 .dim{font-weight:500}
 .ticket .row .scl{display:block;font-size:12px;color:#4a5464;margin-top:3px}
 .scl{color:inherit;opacity:.85;white-space:nowrap}
 .ticket .row b em{font-style:normal;font-size:14px;font-weight:600;color:#4a5464}
+.ticket .pays{font-size:13.5px;color:#1f2733;margin-top:6px;line-height:1.4}
 .ticket .why{font-size:13px;color:#4a5464}
 .ticket a{color:#0a4fd6}
 .pay{display:grid;gap:8px;background:#eef1f5;border-radius:10px;padding:12px 14px}
@@ -119,6 +120,7 @@ h2 .dim{font-weight:500}
 .map .who small{display:block;font-weight:500;color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map .cell{position:relative;height:36px}
 .map .paystrip{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;font-size:13px;color:var(--faint);padding:8px 0 2px 200px}
+.map .paystrip.pays{flex-wrap:nowrap;align-items:baseline;line-height:1.4}
 .map .paystrip b{color:var(--ink);font-weight:800}
 .map .paystrip .on{color:var(--ink)}
 .map .paystrip i{font-style:normal;color:var(--faint)}
@@ -139,6 +141,7 @@ h2 .dim{font-weight:500}
 .card .t{font-weight:700}
 .card .q{color:var(--dim);font-style:italic}
 .card .v{font-weight:700}
+.card .pays{font-size:13px;color:var(--ink);margin-top:4px;line-height:1.4}
 /* loan + claim */
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
 .fig{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px}
@@ -490,7 +493,7 @@ function renderBoard() {
   $("cards").innerHTML = board.filter((b) => laneOf(b.handle).quote).map((b) => {
     const L = laneOf(b.handle), q = L.quote;
     const body = q.verdict === "quote"
-      ? `<div><b>${esc(q.recipe?.title)}</b></div><div class="dim">${usd(q.coverUsd)}${q.requestedCoverUsd > q.coverUsd ? ` of ${usd(q.requestedCoverUsd)} asked` : ""} · ${q.recipe?.termDays} days · premium ${usd(q.premiumUsd)} · ${q.backtest ? `${q.backtest.hits} of ${q.backtest.windows.toLocaleString("en-US")} past windows paid` : ""}${q.composed ? " · new recipe, starts small" : ""}</div>`
+      ? `<div><b>${esc(q.recipe?.title)}</b></div><div class="dim">${usd(q.coverUsd)}${q.requestedCoverUsd > q.coverUsd ? ` of ${usd(q.requestedCoverUsd)} asked` : ""} · ${q.recipe?.termDays} days · premium ${usd(q.premiumUsd)} · ${q.backtest ? `${q.backtest.hits} of ${q.backtest.windows.toLocaleString("en-US")} past windows paid` : ""}${q.composed ? " · new recipe, starts small" : ""}</div>${q.paysWhen ? `<div class="pays">${esc(q.paysWhen)}</div>` : ""}`
       : `<div>${esc(q.counter?.reply)}</div>${q.counter?.alternative ? `<div style="color:var(--green-ink)">Can write instead: ${esc(q.counter.alternative)}</div>` : ""}`;
     return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(b.request)}"</div>${body}</div>`;
   }).join("");
@@ -502,6 +505,7 @@ function renderLoanMap() {
   const el = $("loanMap"); mapHeader(el, "outcome");
   const L = laneOf("btc-borrower");
   el.innerHTML += mapRow("BTC borrower's agent", "17.3 cbBTC against 758k USDC", L);
+  if (L.quote?.paysWhen && L.verdict !== "refuse") el.innerHTML += `<div class="paystrip pays"><b>Pays</b><span class="on">${esc(L.quote.paysWhen)}</span></div>`;
   const p = L.pay;
   if (p) {
     const st = (on, html) => `<span class="${on ? "on" : ""}">${html}</span>`;
@@ -658,7 +662,7 @@ function ticket() {
   }
   const bt = q.backtest;
   $("ticket").innerHTML = `<div class="ticket">
-    <div><div class="route">${esc(q.recipe.title)}</div><div class="sub">quote <span class="mono">${esc(q.id)}</span> · ${q.composed ? "new recipe, built from reviewed parts" : esc(q.product)} · settles by the policy contract, no model</div></div>
+    <div><div class="route">${esc(q.recipe.title)}</div><div class="sub">quote <span class="mono">${esc(q.id)}</span> · ${q.composed ? "new recipe, built from reviewed parts" : esc(q.product)} · settles by the policy contract, no model</div>${q.paysWhen ? `<div class="pays">${esc(q.paysWhen)}</div>` : ""}</div>
     <div class="row"><div><small>Pays</small><b>${usd(q.coverUsd)}</b></div><div><small>For</small><b>${q.recipe.termDays} <em>days</em></b></div><div><small>Premium · ${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover</small><b>${usd(q.premiumUsd)}</b>${q.premiumTinybars ? `<span class="scl">paid as ${hbar(q.premiumTinybars)} HBAR · ${esc(scaleRule())}</span>` : ""}</div></div>
     <div class="why">${bt ? `${bt.hits} of ${bt.windows.toLocaleString("en-US")} past windows would have paid → floor ${(q.floor.rate * 100).toFixed(2)}% by code` : ""} · loading ×${q.loading.applied.toFixed(2)} by the model: "${esc(q.loading.note)}"${q.requestedCoverUsd > q.coverUsd ? ` · cover cut from ${usd(q.requestedCoverUsd)}: ${esc(q.capacity?.binding ?? "")}` : ""}</div>
     <div id="pay"></div>
