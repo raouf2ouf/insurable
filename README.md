@@ -118,7 +118,7 @@ To run it on testnet yourself: put `HEDERA_OPERATOR_ID` and `HEDERA_OPERATOR_KEY
    7. capacity.
 4. Code researches free public data (with a receipt per fetch) and backtests the recipe over every past window of the same length.
 5. Code sets the price floor. The model adds a loading of 1.2–3.0× with a written reason; code clamps it. If the premium comes out above 25% of the cover, code refuses at the price ("price over 25% of cover"). The trigger is then too likely to hit for this to be insurance, and the counter-offer moves the strike further from today's price or shortens the term.
-6. Code caps the cover by the reserve, by 40% of the reserve per trigger family, and by the recipe's capacity. A recipe nobody has written before starts at $2,500 and doubles per clean settlement logged on HCS.
+6. Code caps the cover by the free reserve, by 40% of total capital per trigger family (the free reserve plus the caps held in open policies, since each policy holds its own cap), and by the recipe's capacity. A loan already covered by an open policy gets no second one, whoever asks: one loss, one policy. A recipe nobody has written before starts at $2,500 and doubles per clean settlement logged on HCS.
 7. The buyer pays the premium over **x402**, an agent with its own key or a person from their wallet. The agent verifies the payment, binds the policy, then settles, so a failed bind never charges the buyer. A person's account is checked for the NFT token link before anything is written.
 8. Binding mints an **HTS** NFT to the buyer and clones the one reviewed **policy template**, which holds the full cap. Every quote, refusal, bind, premium, rescue and settlement is logged on **HCS**.
 9. Settlement uses no model:

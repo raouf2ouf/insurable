@@ -157,7 +157,8 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string; vi
   // the family's concentration limit goes on chain too: 40% of the reserve, the same rule capacity() applies off-chain
   const fam = family(d.recipe!);
   const famKey = keccak256(toBytes(fam));
-  const famCap = toTinybar(FAMILY_SHARE_MAX * (await reserve()).hbar);
+  // the same 40% as the quoting code: of total capital, i.e. the free balance plus the caps held in open policies
+  const famCap = toTinybar(FAMILY_SHARE_MAX * ((await reserve()).hbar + (await book()).filter((p) => p.status === "active").reduce((a, p) => a + p.capHbar, 0)));
   const [curFam, curCap] = await Promise.all([
     pub.readContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "recipeFamily", args: [d.recipeId!] }) as Promise<Hex>,
     pub.readContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "familyCap", args: [famKey] }) as Promise<bigint>,
@@ -165,7 +166,7 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string; vi
   if (curFam !== famKey || curCap !== famCap) {
     const h = await wallet.writeContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "setFamily", args: [d.recipeId!, famKey, famCap], chain: null });
     await pub.waitForTransactionReceipt({ hash: h });
-    publish({ lane, kind: "bind", title: `family limit set on chain: ${fam} open cover ≤ ${(Number(famCap) / 1e8).toFixed(2)} HBAR (40% of reserve, ${scaleName()})`, link: hederaEvmLink(h), chain: "hedera" });
+    publish({ lane, kind: "bind", title: `family limit set on chain: ${fam} open cover ≤ ${(Number(famCap) / 1e8).toFixed(2)} HBAR (40% of total capital, ${scaleName()})`, link: hederaEvmLink(h), chain: "hedera" });
   }
   const now = Math.floor(Date.now() / 1000);
   const tm = terms(d, minted.serial, buyerAcct.evm, capTinybar, notionalTinybar, now);
@@ -183,6 +184,7 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string; vi
 
   const policy: BoundPolicy = {
     quoteId: d.id, buyer: d.buyer, holder: buyerAcct.id, via: x402.via ?? "x402", serial: minted.serial, contract: policyAddr, title: d.recipe!.title, recipeId: d.recipeId!, family: family(d.recipe!),
+    ...(d.loan ? { loan: { chainId: d.loan.chainId, marketId: d.loan.marketId, borrower: d.loan.borrower } } : {}),
     coverUsd: d.coverUsd!, premiumUsd: d.premiumUsd!, capHbar, status: "active", boundAt: new Date(now * 1000).toISOString(), endsAt: new Date((now + d.recipe!.termDays * 86400) * 1000).toISOString(),
   };
   const b = await book();

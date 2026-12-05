@@ -12,7 +12,7 @@ import { ROOT, config } from "../config.js";
 import { mirror, txLink } from "../hedera/client.js";
 import { loadDeployment } from "../hedera/deployments.js";
 import { book, reserve } from "../underwriter/book.js";
-import { FAMILY_SHARE_MAX } from "../engine/capacity.js";
+import { FAMILY_SHARE_MAX, totalCapitalUsd } from "../engine/capacity.js";
 import { BUYERS, CBBTC_USDC_MARKET } from "../demo/buyers.js";
 import { KNOWN_POOLS } from "../engine/recipe.js";
 
@@ -155,13 +155,15 @@ export async function ledger() {
   }
   rows.reverse();
 
-  // capacity per trigger family, computed as the quoting code does (src/engine/capacity.ts): active cover vs 40% of the reserve
+  // capacity per trigger family, computed as the quoting code does (src/engine/capacity.ts): active cover vs 40% of total capital
+  // (the free balance plus the caps held in open policies)
   const res = await reserve();
   const active = b.filter((p) => p.status === "active");
+  const total = totalCapitalUsd(res.usd, b);
   const families = [...new Set(active.map((p) => p.family))].map((family) => {
     const usedUsd = active.filter((p) => p.family === family).reduce((s, p) => s + p.coverUsd, 0);
     const titles = active.filter((p) => p.family === family).sort((x, y) => x.boundAt.localeCompare(y.boundAt)).map((p) => p.title);
-    return { family, name: familyName(family, titles), usedUsd, limitUsd: FAMILY_SHARE_MAX * res.usd, share: res.usd > 0 ? usedUsd / res.usd : 0 };
+    return { family, name: familyName(family, titles), usedUsd, limitUsd: FAMILY_SHARE_MAX * total, share: total > 0 ? usedUsd / total : 0 };
   }).sort((x, y) => y.share - x.share);
 
   const decided = rows.length;
@@ -180,7 +182,7 @@ export async function ledger() {
       premiums: { hbar: premiumTinybars / 1e8, payments, byTransfer },
       inForce: { policies: active.length, coverUsd: active.reduce((s, p) => s + p.coverUsd, 0), capHbar: active.reduce((s, p) => s + p.capHbar, 0) },
       claims: claims.length, claimList: claims, rescues: rescues.length, rescueList: rescues,
-      reserve: { hbar: res.hbar, usd: res.usd }, families, familyShareMax: FAMILY_SHARE_MAX,
+      reserve: { hbar: res.hbar, usd: res.usd, totalUsd: total }, families, familyShareMax: FAMILY_SHARE_MAX,
     },
   };
 }
