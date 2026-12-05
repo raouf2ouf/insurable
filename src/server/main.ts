@@ -2,7 +2,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { ROOT, config } from "../config.js";
+import { ROOT, config, scaleName } from "../config.js";
+import { usd } from "../engine/pricing.js";
 import { publish, subscribe, past } from "../bus.js";
 import { underwrite, type Decision } from "../underwriter/pipeline.js";
 import { bind, hcs, logDecision, premiumTinybars } from "../underwriter/bind.js";
@@ -183,7 +184,7 @@ const server = createServer(async (req, res) => {
       const r = await requirements(tinybars, `premium for policy quote ${d.id}: ${d.recipe!.title}`);
       const g = await gate(req.headers["payment-signature"] as string | undefined ?? req.headers["x-payment"] as string | undefined, r, url.toString());
       if (!g.verified) {
-        publish({ lane: d.buyer, kind: "x402", title: `402: premium ${(Number(tinybars) / 1e8).toFixed(4)} HBAR to ${r.payTo}` });
+        publish({ lane: d.buyer, kind: "x402", title: `402: premium ${(Number(tinybars) / 1e8).toFixed(4)} HBAR to ${r.payTo} (the ${usd(d.premiumUsd!)} premium at ${scaleName()})` });
         return json(res, g.status, g.body, g.headers);
       }
       if (bound.has(d.id) || binding.has(d.id)) return json(res, 409, { error: "already bound" });
@@ -295,7 +296,7 @@ const server = createServer(async (req, res) => {
         state: "waiting", seen: new Set(), lane,
       };
       watches.set(d.id, w);
-      publish({ lane, kind: "transfer", title: `waiting for a plain transfer of ${(Number(tinybars) / 1e8).toFixed(4)} HBAR from ${account} to ${w.payTo}, memo "${w.memo}" (not x402)` });
+      publish({ lane, kind: "transfer", title: `waiting for a plain transfer of ${(Number(tinybars) / 1e8).toFixed(4)} HBAR (the ${usd(d.premiumUsd!)} premium at ${scaleName()}) from ${account} to ${w.payTo}, memo "${w.memo}" (not x402)` });
       watch(w, async (t) => {
         if (t.from !== account) {
           await refund(lane, t, t.tinybars, `sent from ${t.from}, but the quote was asked for ${account}`);

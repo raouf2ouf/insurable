@@ -80,6 +80,8 @@ h2 .dim{font-weight:500}
 .ticket .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px dashed #c9cfd8;padding-top:12px;gap:8px}
 .ticket .row small{display:block;color:#4a5464;font-size:12.5px}
 .ticket .row b{font:800 24px/1.1 "Figtree";white-space:nowrap}
+.ticket .row .scl{display:block;font-size:12px;color:#4a5464;margin-top:3px}
+.scl{color:inherit;opacity:.85;white-space:nowrap}
 .ticket .row b em{font-style:normal;font-size:14px;font-weight:600;color:#4a5464}
 .ticket .why{font-size:13px;color:#4a5464}
 .ticket a{color:#0a4fd6}
@@ -334,6 +336,14 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (x) => "$" + Math.round(x).toLocaleString("en-US");
 const hbar = (tb) => (Number(tb) / 1e8).toFixed(4);
+// Testnet and local money is play money: $1 of cover is reserved and paid as `moneyScale` USD of HBAR. Every HBAR amount on
+// screen says what it stands for, so "$19" next to "0.0213 HBAR" reads as scaled, not broken.
+const perHbar = () => (state?.reserve?.hbarUsd && state.moneyScale ? state.reserve.hbarUsd / state.moneyScale : null);
+const scaleName = () => (state?.network === "local" ? "local-node scale" : "testnet scale");
+/** "testnet scale: ≈ $19" for an amount in HBAR (plain text). */
+const scaled = (h) => (perHbar() ? `${scaleName()}: ≈ ${usd(Number(h) * perHbar())}` : scaleName());
+/** "testnet scale: 1 HBAR stands for about $910 of cover" (plain text). */
+const scaleRule = () => (perHbar() ? `${scaleName()}: 1 HBAR stands for about ${usd(perHbar())} of cover` : `${scaleName()}: play money`);
 const clock = (at) => new Date(at).toTimeString().slice(0, 8);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const link = (l, label = "HashScan") => !l ? "" : l.startsWith("fork:") || l.startsWith("local-fork:") ? `<span class="dim" title="${esc(l)}">Base fork</span>` : `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(label)}</a>`;
@@ -531,8 +541,8 @@ const logKinds = { quote: "a", refused: "r", bound: "g", premium: "g", settled: 
 function logBrief(d) {
   return d.t === "quote" ? `${d.buyer}: ${d.product} · ${usd(d.coverUsd)} for ${usd(d.premiumUsd)}`
     : d.t === "refused" ? `${d.buyer}: ${(d.failed || []).map(failLabel).join(", ")}`
-    : d.t === "bound" ? `policy NFT #${d.serial} → ${d.to ?? d.payer ?? ""} · holds ${d.capHbar} HBAR`
-    : d.t === "premium" ? `policy #${d.serial}: ${(d.tinybars / 1e8).toFixed(4)} HBAR ${d.via === "transfer" ? "by plain transfer (not x402)" : "over x402"}`
+    : d.t === "bound" ? `policy NFT #${d.serial} → ${d.to ?? d.payer ?? ""} · holds ${d.capHbar} HBAR (${scaled(d.capHbar)})`
+    : d.t === "premium" ? `policy #${d.serial}: ${(d.tinybars / 1e8).toFixed(4)} HBAR (${scaled(d.tinybars / 1e8)}) ${d.via === "transfer" ? "by plain transfer (not x402)" : "over x402"}`
     : d.t === "rescued" ? `loan ${d.ltvBefore}% → ${d.ltvAfter}% LTV · all-in ${usd(d.costUsd ?? 0)} (Base fork)`
     : d.t === "settled" ? `policy #${d.serial} ${d.how ?? "settled"} · track record +1`
     : d.t === "feedback" ? `ERC-8004: ${d.tag1} = ${d.tag1 === "net-saving-usd" ? usd(d.value) : d.value}`
@@ -557,15 +567,15 @@ async function loadState() {
   try { state = await (await fetch("/api/state")).json(); } catch { return; }
   const i = state.identity, t = i?.reputation?.tags || {};
   const rep = [t["claim-paid"] ? `${t["claim-paid"].count} claim paid` : "", t["net-saving-usd"] ? `saved a borrower ${usd(t["net-saving-usd"].mean)}` : ""].filter(Boolean).join(", ") || "no feedback yet";
-  $("chips").innerHTML = `<span class="chip" title="reserve ${state.reserve.hbar.toFixed(0)} HBAR">Hedera ${state.network === "local" ? "local node" : "testnet"}</span>` +
+  $("chips").innerHTML = `<span class="chip" title="reserve ${state.reserve.hbar.toFixed(0)} HBAR (${scaled(state.reserve.hbar)})">Hedera ${state.network === "local" ? "local node" : "testnet"}</span>` +
     (i ? `<span class="chip rep"><a href="${esc(i.links.identity)}" target="_blank" rel="noopener">ERC-8004 agent #${i.agentId}</a> · ${esc(rep)}</span>` : "");
   $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener">topic ${esc(state.hedera.topic)}</a>`;
-  $("scale").textContent = `Reserve ${state.reserve.hbar.toFixed(0)} HBAR. Play money: $1 of cover is reserved as ${state.moneyScale} USD of HBAR. Prices, history and the loan are real. Model: ${state.model}.`;
+  $("scale").textContent = `Reserve ${state.reserve.hbar.toFixed(0)} HBAR. Play money, ${scaleRule()} ($1 of cover is reserved as ${state.moneyScale} USD of HBAR). Prices, history and the loan are real. Model: ${state.model}.`;
   $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of the reserve per trigger family</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
   renderBoard(); renderLoanMap();
   const ld = state.book?.find((p) => p.buyer === "dao-treasury" && p.status === "active");
   if (ledgerData && !$("tab-ledger").hidden) renderLedger();
-  if (ld) { $("cPol").textContent = `#${ld.serial}`; $("cPolS").textContent = `${usd(ld.coverUsd)} of USDC depeg cover, holds ${ld.capHbar.toFixed(2)} HBAR`; }
+  if (ld) { $("cPol").textContent = `#${ld.serial}`; $("cPolS").textContent = `${usd(ld.coverUsd)} of USDC depeg cover, holds ${ld.capHbar.toFixed(2)} HBAR (${scaled(ld.capHbar)})`; }
 }
 
 // ------------------------------------------------------------ tabs
@@ -634,7 +644,7 @@ function ticket() {
   const bt = q.backtest;
   $("ticket").innerHTML = `<div class="ticket">
     <div><div class="route">${esc(q.recipe.title)}</div><div class="sub">quote <span class="mono">${esc(q.id)}</span> · ${q.composed ? "new recipe, built from reviewed parts" : esc(q.product)} · settles by the policy contract, no model</div></div>
-    <div class="row"><div><small>Pays</small><b>${usd(q.coverUsd)}</b></div><div><small>For</small><b>${q.recipe.termDays} <em>days</em></b></div><div><small>Premium · ${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover</small><b>${usd(q.premiumUsd)}</b></div></div>
+    <div class="row"><div><small>Pays</small><b>${usd(q.coverUsd)}</b></div><div><small>For</small><b>${q.recipe.termDays} <em>days</em></b></div><div><small>Premium · ${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover</small><b>${usd(q.premiumUsd)}</b>${q.premiumTinybars ? `<span class="scl">paid as ${hbar(q.premiumTinybars)} HBAR · ${esc(scaleRule())}</span>` : ""}</div></div>
     <div class="why">${bt ? `${bt.hits} of ${bt.windows.toLocaleString("en-US")} past windows would have paid → floor ${(q.floor.rate * 100).toFixed(2)}% by code` : ""} · loading ×${q.loading.applied.toFixed(2)} by the model: "${esc(q.loading.note)}"${q.requestedCoverUsd > q.coverUsd ? ` · cover cut from ${usd(q.requestedCoverUsd)}: ${esc(q.capacity?.binding ?? "")}` : ""}</div>
     <div id="pay"></div>
     <div class="fallback" id="fb"></div>
@@ -647,7 +657,7 @@ function renderPay() {
   const L = laneOf(mine), q = L.quote;
   if (L.verdict === "bound" || payState?.k === "done") {
     const pol = payState?.result?.policy ?? L.policy?.policy, links = payState?.result?.links ?? L.policy?.links ?? [], ptx = payState?.result?.premiumTx ?? L.policy?.premiumTx;
-    el.className = ""; el.innerHTML = `<div class="done"><b>Policy #${esc(pol?.serial ?? "")} is in ${esc(pol?.holder ?? "your wallet")}</b><span>The contract holds ${pol ? pol.capHbar.toFixed(4) : ""} HBAR, the full cover, and pays itself when the trigger reads true. ${L.policy?.via === "transfer" ? "Premium paid by plain transfer (not x402)." : "Premium paid over x402."}</span><span class="lk">${ptx ? `<a href="${esc(ptx)}" target="_blank" rel="noopener">Premium</a>` : ""}${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label.replace(/^policy /, ""))}</a>`).join("")}</span></div>`;
+    el.className = ""; el.innerHTML = `<div class="done"><b>Policy #${esc(pol?.serial ?? "")} is in ${esc(pol?.holder ?? "your wallet")}</b><span>The contract holds ${pol ? `${pol.capHbar.toFixed(4)} HBAR (${scaled(pol.capHbar)})` : ""}, the full cover, and pays itself when the trigger reads true. ${L.policy?.via === "transfer" ? "Premium paid by plain transfer (not x402)." : "Premium paid over x402."}</span><span class="lk">${ptx ? `<a href="${esc(ptx)}" target="_blank" rel="noopener">Premium</a>` : ""}${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label.replace(/^policy /, ""))}</a>`).join("")}</span></div>`;
     $("fb").innerHTML = ""; return;
   }
   const amount = q.premiumTinybars ? hbar(q.premiumTinybars) : null;
@@ -655,15 +665,15 @@ function renderPay() {
   let cls = "pay", msg = "", acts = "";
   const stopBtn = `<button class="btn small quiet" data-act="stop">Stop waiting</button>`;
   switch (p.k) {
-    case "connect": msg = `Pay <b>${amount ?? "the premium"} HBAR</b> from your own Hedera testnet wallet. Nothing is charged unless the policy is written.`; acts = `<button class="btn green" data-act="connect">Connect a wallet to pay</button>`; break;
+    case "connect": msg = `Pay <b>${amount ?? "the premium"} HBAR</b>${amount ? ` <span class="scl">(${esc(scaled(amount))})</span>` : ""} from your own Hedera testnet wallet. Nothing is charged unless the policy is written.`; acts = `<button class="btn green" data-act="connect">Connect a wallet to pay</button>`; break;
     case "wrongnet": cls += " err"; msg = `Your wallet is on <b>${esc(wallet?.network)}</b>. This agent runs on Hedera testnet: switch the wallet to testnet and connect again.`; acts = `<button class="btn small quiet" data-act="disconnect">Disconnect</button>`; break;
     case "check": msg = `<span class="spin"></span>Checking ${esc(wallet.account)} on the mirror node…`; break;
     case "assoc": msg = `Your account can't hold the policy NFT yet. <b>Link the policy token</b> (${esc(p.token)}) once: your wallet pays a small network fee.`; acts = `<button class="btn green" data-act="associate">Link the policy token</button>`; break;
     case "assocwait": msg = `<span class="spin"></span>Approve the token link in <b>${esc(wallet.name)}</b>…`; acts = stopBtn; break;
-    case "funds": cls += " err"; msg = `You need <b>${amount} HBAR</b> plus a little for fees; ${esc(wallet.account)} holds ${hbar(p.balance)} HBAR. Testnet HBAR is free at <a href="https://portal.hedera.com/faucet" target="_blank" rel="noopener">portal.hedera.com/faucet</a>.`; acts = `<button class="btn small quiet" data-act="recheck">Check again</button>`; break;
+    case "funds": cls += " err"; msg = `You need <b>${amount} HBAR</b> <span class="scl">(${esc(scaled(amount))})</span> plus a little for fees; ${esc(wallet.account)} holds ${hbar(p.balance)} HBAR. Testnet HBAR is free at <a href="https://portal.hedera.com/faucet" target="_blank" rel="noopener">portal.hedera.com/faucet</a>.`; acts = `<button class="btn small quiet" data-act="recheck">Check again</button>`; break;
     case "noacct": cls += " err"; msg = `The mirror node doesn't know ${esc(wallet.account)} on this network yet.`; acts = `<button class="btn small quiet" data-act="recheck">Check again</button>`; break;
-    case "ready": msg = `Ready: ${esc(wallet.account)} holds ${hbar(p.balance)} HBAR.`; acts = `<button class="btn green" data-act="pay">Pay ${amount} HBAR</button>`; break;
-    case "sign": msg = `<span class="spin"></span>Approve <b>${esc(p.hbar)} HBAR</b> to ${esc(p.payTo)} in <b>${esc(wallet.name)}</b>. ${esc(p.feePayer)} (${esc(state.person.facilitator)}) pays the network fee.`; acts = stopBtn; break;
+    case "ready": msg = `Ready: ${esc(wallet.account)} holds ${hbar(p.balance)} HBAR.`; acts = `<button class="btn green" data-act="pay">Pay ${amount} HBAR</button><span class="scl dim">${esc(scaled(amount))}</span>`; break;
+    case "sign": msg = `<span class="spin"></span>Approve <b>${esc(p.hbar)} HBAR</b> <span class="scl">(${esc(scaled(p.hbar))})</span> to ${esc(p.payTo)} in <b>${esc(wallet.name)}</b>. ${esc(p.feePayer)} (${esc(state.person.facilitator)}) pays the network fee.`; acts = stopBtn; break;
     case "binding": msg = `<span class="spin"></span>Payment verified. Writing your policy; the premium settles only after it is written.`; break;
     case "asking": msg = `<span class="spin"></span>Asking the agent for the payment terms (HTTP 402)…`; break;
     case "error": cls += " err"; msg = esc(p.text); acts = `<button class="btn small" data-act="recheck">Try again</button>`; break;
@@ -683,8 +693,8 @@ function renderFallback() {
   const copy = (v) => `<button data-copy="${esc(v)}">Copy</button>`;
   const st = xfer.k === "wait" ? `<span class="spin"></span>Watching for your transfer on the mirror node (15 min).` : xfer.k === "refunded" ? `Refunded: ${esc(xfer.note ?? "")} ${xfer.refundTx ? `<a href="${esc(xfer.refundTx)}" target="_blank" rel="noopener">refund</a>` : ""}` : xfer.k === "expired" ? "No transfer arrived in 15 minutes. The quote is still open." : xfer.k === "received" ? `<span class="spin"></span>Received. Writing your policy…` : esc(xfer.k);
   fb.innerHTML = `<b>Plain transfer, not x402.</b> Send exactly this from ${esc(xfer.account)}, with the memo:
-    <div class="xfer" style="margin-top:6px"><span>To</span><code>${esc(d.payTo)}</code>${copy(d.payTo)}<span>Amount</span><code>${esc(d.hbar)} HBAR</code>${copy(d.hbar)}<span>Memo</span><code>${esc(d.memo)}</code>${copy(d.memo)}</div>
-    <div style="margin-top:6px">${st}</div>${state.person.testWallet && wallet?.kind === "test" && xfer.k === "wait" ? `<button class="btn small quiet" data-act="xsend" style="margin-top:6px">Send it from the local test wallet</button>` : ""}`;
+    <div class="xfer" style="margin-top:6px"><span>To</span><code>${esc(d.payTo)}</code>${copy(d.payTo)}<span>Amount</span><code title="${esc(scaled(d.hbar))}">${esc(d.hbar)} HBAR</code>${copy(d.hbar)}<span>Memo</span><code>${esc(d.memo)}</code>${copy(d.memo)}</div>
+    <div class="dim" style="margin-top:4px">${esc(scaleRule())}.</div><div style="margin-top:6px">${st}</div>${state.person.testWallet && wallet?.kind === "test" && xfer.k === "wait" ? `<button class="btn small quiet" data-act="xsend" style="margin-top:6px">Send it from the local test wallet</button>` : ""}`;
 }
 $("ticket").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -861,8 +871,8 @@ function renderLedger() {
     ["Requests decided", n(st.decided), `${n(st.byWho.ours)} our demo agents · ${n(st.byWho.person)} people · ${n(st.byWho.outside)} outside agents`],
     ["Policies written", n(st.written), `of ${n(st.quoted)} quoted · ${n(st.walked)} walked away · ${n(st.notBought)} not bought`],
     ["Refused", n(st.refused), "each with the failed check named"],
-    ["Premiums received", `${st.premiums.hbar.toFixed(st.premiums.hbar < 1 ? 4 : 2)} HBAR`, `${n(st.premiums.payments)} payments: ${n(st.premiums.payments - st.premiums.byTransfer)} over x402, ${n(st.premiums.byTransfer)} by plain transfer`],
-    ["Cover in force", usd(st.inForce.coverUsd), `${n(st.inForce.policies)} policies; their contracts hold ${st.inForce.capHbar.toFixed(2)} HBAR`],
+    ["Premiums received", `${st.premiums.hbar.toFixed(st.premiums.hbar < 1 ? 4 : 2)} HBAR`, `${scaled(st.premiums.hbar)} · ${n(st.premiums.payments)} payments: ${n(st.premiums.payments - st.premiums.byTransfer)} over x402, ${n(st.premiums.byTransfer)} by plain transfer`],
+    ["Cover in force", usd(st.inForce.coverUsd), `${n(st.inForce.policies)} policies; their contracts hold ${st.inForce.capHbar.toFixed(2)} HBAR (${scaled(st.inForce.capHbar)})`],
     ["Claims paid · rescues", `${n(st.claims)} · ${n(st.rescues)}`, "paid by policy contracts; rescues by the keeper"],
   ].map(([k, v, sub]) => `<div class="kpi"><small>${esc(k)}</small><b>${esc(v)}</b><span>${esc(sub)}</span></div>`).join("");
   // refusals by station: one series, one hue, station order kept
@@ -872,7 +882,7 @@ function renderLedger() {
     return `<div class="lab${x.n ? " hit" : ""}" title="${esc(label)}">${esc(label)}</div><div class="trk" tabindex="0" data-tip="${esc(`${x.n}|${x.n === 1 ? "refusal" : "refusals"} stopped at ${label}`)}">${x.n ? `<div class="bar" style="width:calc((100% - 34px) * ${x.n / max})"></div>` : ""}<span class="val">${x.n}</span></div>`;
   }).join("");
   // capacity per family: a meter per row against the 40% limit, filled by severity
-  $("capNote").textContent = `Cover in force per family against ${Math.round(st.familyShareMax * 100)}% of the reserve (${usd(st.reserve.usd)} of cover, ${st.reserve.hbar.toFixed(0)} HBAR), as the quoting code computes it`;
+  $("capNote").textContent = `Cover in force per family against ${Math.round(st.familyShareMax * 100)}% of the reserve (${usd(st.reserve.usd)} of cover, ${st.reserve.hbar.toFixed(0)} HBAR at ${scaleName()}), as the quoting code computes it`;
   $("capChart").innerHTML = st.families.length ? st.families.map((f) => {
     const r = f.limitUsd > 0 ? f.usedUsd / f.limitUsd : 0;
     const pc = r * 100 < 1 && r > 0 ? (r * 100).toFixed(2) : Math.round(r * 100);
@@ -882,7 +892,7 @@ function renderLedger() {
   $("repStrip").innerHTML = i ? `<b>ERC-8004 agent #${i.agentId}</b><span>${i.reputation?.clients ?? 0} client${i.reputation?.clients === 1 ? "" : "s"} gave feedback</span>` +
     (Object.keys(tags).length ? Object.entries(tags).map(([k, v]) => `<span>${esc(k)}: ${v.count} × ${k === "net-saving-usd" ? `mean ${usd(v.mean)}` : `mean ${Math.round(v.mean)}`}</span>`).join("") : `<span class="dim">no feedback yet</span>`) +
     `<a href="${esc(i.links.reputation)}" target="_blank" rel="noopener">registry</a>` : `<span class="dim">no ERC-8004 identity on this network</span>`;
-  $("ledgerNote").textContent = `${n(d.entries)} entries on HCS topic ${d.topic} · play money: $1 of cover = ${d.moneyScale} USD of HBAR${d.network === "local" ? " · local node: people here pay with the local test wallet" : ""}`;
+  $("ledgerNote").textContent = `${n(d.entries)} entries on HCS topic ${d.topic} · ${scaleRule()} ($1 of cover = ${d.moneyScale} USD of HBAR)${d.network === "local" ? " · local node: people here pay with the local test wallet" : ""}`;
   // the rows: requests still on the line (live), then every decision on the log, newest first
   const live = [...lanes.entries()].filter(([lane, L]) => L.st[0] !== "todo" && !L.quote && !L.error).map(([lane, L]) => {
     const b = state.buyers.find((x) => x.handle === lane);
@@ -909,7 +919,7 @@ function renderLedger() {
     return `<div class="t">${esc(new Date(r.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }))}<br>${esc(new Date(r.at).toTimeString().slice(0, 5))}<br><a href="${esc(r.link ?? "#")}" target="_blank" rel="noopener">#${r.seq}</a></div>` +
       `<div>${whoCell(r.who, r.name, r.account, r.lane)}</div><div class="q${r.request ? "" : " none"}">${words}</div><div class="ml">${miniLine(laneFromRow(r))}</div>` +
       `<div class="o out ${cls}">${esc(label)}<small>${esc(why)}</small></div>` +
-      `<div class="m">${r.coverUsd ? usd(r.coverUsd) : "—"}<small>${r.premiumUsd !== undefined ? usd(r.premiumUsd) : ""}${r.premiumHbar !== undefined ? ` · ${r.premiumHbar.toFixed(4)} HBAR` : ""}</small></div>`;
+      `<div class="m">${r.coverUsd ? usd(r.coverUsd) : "—"}<small>${r.premiumUsd !== undefined ? usd(r.premiumUsd) : ""}${r.premiumHbar !== undefined ? ` · <span title="${esc(scaled(r.premiumHbar))}">${r.premiumHbar.toFixed(4)} HBAR</span>` : ""}</small></div>`;
   }).join("") : `<div class="dim" style="grid-column:1/-1">No request yet${ledgerWho !== "all" ? " from this group" : ""}.</div>`);
 }
 $("whoFilter").addEventListener("click", (e) => {

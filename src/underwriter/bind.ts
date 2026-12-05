@@ -2,7 +2,8 @@
 import { createHash } from "node:crypto";
 import { keccak256, parseAbi, toBytes, type Hex } from "viem";
 import type { Client } from "@hiero-ledger/sdk";
-import { config } from "../config.js";
+import { config, scaleName } from "../config.js";
+import { usd } from "../engine/pricing.js";
 import { party } from "../hedera/accounts.js";
 import { clientFor, logToHcs, mintPolicy, sendNft, type Logged } from "../hedera/client.js";
 import { loadDeployment } from "../hedera/deployments.js";
@@ -139,7 +140,7 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string; vi
   if (curFam !== famKey || curCap !== famCap) {
     const h = await wallet.writeContract({ address: dep.factory, abi: FACTORY_ABI, functionName: "setFamily", args: [d.recipeId!, famKey, famCap], chain: null });
     await pub.waitForTransactionReceipt({ hash: h });
-    publish({ lane, kind: "bind", title: `family limit set on chain: ${fam} open cover ≤ ${(Number(famCap) / 1e8).toFixed(2)} HBAR (40% of reserve)`, link: hederaEvmLink(h), chain: "hedera" });
+    publish({ lane, kind: "bind", title: `family limit set on chain: ${fam} open cover ≤ ${(Number(famCap) / 1e8).toFixed(2)} HBAR (40% of reserve, ${scaleName()})`, link: hederaEvmLink(h), chain: "hedera" });
   }
   const now = Math.floor(Date.now() / 1000);
   const tm = terms(d, minted.serial, buyerAcct.evm, capTinybar, notionalTinybar, now);
@@ -149,7 +150,7 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string; vi
   const rc = await pub.waitForTransactionReceipt({ hash });
   if (rc.status !== "success") throw new Error(`factory.write reverted: ${hash}`);
   const policyAddr = sim.result as Hex;
-  publish({ lane, kind: "bind", title: `policy ${short(policyAddr)} written from the reviewed template, holding ${capHbar.toFixed(2)} HBAR`, link: hederaEvmLink(hash), chain: "hedera" });
+  publish({ lane, kind: "bind", title: `policy ${short(policyAddr)} written from the reviewed template, holding ${capHbar.toFixed(2)} HBAR (the ${usd(d.coverUsd!)} cover at ${scaleName()})`, link: hederaEvmLink(hash), chain: "hedera" });
   links.push({ label: `policy contract ${short(policyAddr)}`, url: config.hedera.explorer("contract", policyAddr), chain: "hedera" });
 
   const sent = await sendNft(agentHedera(), dep.policyToken, minted.serial, agent.id, buyerAcct.id);

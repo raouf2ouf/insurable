@@ -94,6 +94,9 @@ export const config: Config = {
   moneyScale: Number(process.env.MONEY_SCALE ?? (NETWORK === "testnet" ? 5e-5 : 1e-4)),
 };
 
+/** How on-screen text names the money scale: every HBAR amount says what it stands for. */
+export const scaleName = () => (config.network === "local" ? "local-node scale" : config.network === "testnet" ? "testnet scale" : "scale");
+
 export function need(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`missing ${name} in .env`);
