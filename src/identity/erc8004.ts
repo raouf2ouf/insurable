@@ -88,10 +88,14 @@ export async function giveFeedback(buyer: string, f: FeedbackInput): Promise<{ h
   };
   const json = JSON.stringify(file);
   const rep = artifact("ReputationRegistry");
-  const h = await wallet.writeContract({
-    address: dep.identity.reputationRegistry, abi: rep.abi, functionName: "giveFeedback", gas: 1_200_000n,
+  const call = {
+    address: dep.identity.reputationRegistry, abi: rep.abi, functionName: "giveFeedback",
     args: [BigInt(dep.identity.agentId), BigInt(f.value), f.decimals, f.tag1, f.tag2, f.endpoint ?? "", dataUri(file), keccak256(toBytes(json))],
-  });
+  } as const;
+  // Hedera charges at least 80% of the gas limit and the relay wants limit x price in the account up front: a fixed 1.2M limit
+  // cost a buyer about 2.3 HBAR per rating and failed on a borrower with 2.5 HBAR left. Size it from an estimate instead.
+  const est = await pub.estimateContractGas({ ...call, account: wallet.account! } as never);
+  const h = await wallet.writeContract({ ...call, gas: (est * 13n) / 10n } as never);
   const rc = await pub.waitForTransactionReceipt({ hash: h });
   if (rc.status !== "success") throw new Error(`giveFeedback reverted (${h})`);
   const ev = parseEventLogs({ abi: rep.abi, logs: rc.logs, eventName: "NewFeedback" })[0] as unknown as { args: { feedbackIndex: bigint } } | undefined;

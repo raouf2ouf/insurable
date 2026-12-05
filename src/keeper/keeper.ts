@@ -20,7 +20,7 @@ const PENALTY_USD = 33_234; // the real liquidation penalty this loan paid on ma
  * The buyer's agent rates the underwriter in the ERC-8004 Reputation Registry, from its own account, on an outcome anyone can
  * check: the feedback file cites the x402 premium payment, the HCS entry and the transaction that paid or rescued.
  */
-async function rateAgent(buyer: string, serial: number, f: { value: number; tag1: string; tag2: string; say: string; extra: Record<string, unknown> }) {
+export async function rateAgent(buyer: string, serial: number, f: { value: number; tag1: string; tag2: string; say: string; extra: Record<string, unknown> }) {
   const dep = loadDeployment();
   const from = dep.buyers[buyer]?.id ?? buyer;
   const p = (await book()).find((x) => x.serial === serial);
