@@ -118,6 +118,11 @@ h2 .dim{font-weight:500}
 .map .who{font-weight:700;font-size:14px;line-height:1.2;padding-right:8px}
 .map .who small{display:block;font-weight:500;color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map .cell{position:relative;height:36px}
+.map .paystrip{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;font-size:13px;color:var(--faint);padding:8px 0 2px 200px}
+.map .paystrip b{color:var(--ink);font-weight:800}
+.map .paystrip .on{color:var(--ink)}
+.map .paystrip i{font-style:normal;color:var(--faint)}
+.map .paystrip a{color:var(--green-ink);font-weight:700}
 .map .cell::before{content:"";position:absolute;left:0;right:0;top:15px;height:6px;background:#202733}
 .map .cell:first-of-type::before{left:50%}
 .map .cell.on::before{background:var(--c)}
@@ -384,7 +389,10 @@ function advance(L, e) {
   if (e.kind === "decision" && t.startsWith("REFUSED")) { L.verdict = "refuse"; L.at = L.failed.length ? Math.min(...L.failed) : L.at; }
   if (e.kind === "quote" && e.detail) { L.quote = e.detail; L.verdict = e.detail.verdict; if (e.detail.verdict === "refuse") { const f = e.detail.checks.filter((c) => !c.pass).map((c) => STATIONS.findIndex((s) => s.check === c.name)).filter((i) => i > 0); if (f.length) L.at = Math.min(...f); } }
   if ((e.kind === "x402" && t.startsWith("premium settled")) || (e.kind === "transfer" && t.startsWith("premium of"))) { L.st[9] = "pass"; L.at = 10; }
-  if (e.kind === "x402" && t.startsWith("payment from")) { L.at = 9; }
+  if (e.kind === "x402" && t.startsWith("payment from")) { L.at = 9; L.pay = { ...(L.pay || {}), payer: t.match(/^payment from (\S+)/)?.[1] }; }
+  // the x402 exchange, step by step, for the loan's payment strip: 402 price -> signed and verified -> settled by the facilitator
+  if (e.kind === "x402" && t.startsWith("402: ")) L.pay = { price: t.slice(5) };
+  if (e.kind === "x402" && t.startsWith("premium settled")) L.pay = { ...(L.pay || {}), settled: true, link: e.link };
   if (e.kind === "bind" && t.includes("sent to")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "bound") { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; L.policy = e.detail; }
   if (e.kind === "buyer" && t.includes("walks away")) L.walked = true;
@@ -494,6 +502,11 @@ function renderLoanMap() {
   const el = $("loanMap"); mapHeader(el, "outcome");
   const L = laneOf("btc-borrower");
   el.innerHTML += mapRow("BTC borrower's agent", "17.3 cbBTC against 758k USDC", L);
+  const p = L.pay;
+  if (p) {
+    const st = (on, html) => `<span class="${on ? "on" : ""}">${html}</span>`;
+    el.innerHTML += `<div class="paystrip"><b>x402</b>${st(!!p.price, `402: ${esc(p.price ?? "price")}`)}<i>→</i>${st(!!p.payer, `signed by ${esc(p.payer ?? "the borrower's agent")}, verified`)}<i>→</i>${st(L.verdict === "bound" || p.settled, "policy written")}<i>→</i>${st(!!p.settled, `settled by ${esc(state?.person?.facilitator ?? "the facilitator")}`)}${p.link ? ` <a href="${esc(p.link)}" target="_blank" rel="noopener">tx</a>` : ""}</div>`;
+  }
 }
 function drawChart() {
   const s = $("chart"); const W = s.clientWidth, H = s.clientHeight; if (!W) return;
