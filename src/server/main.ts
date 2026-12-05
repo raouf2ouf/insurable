@@ -1,4 +1,5 @@
 // The agent's front door and the console. Buyer agents call POST /api/quote (free) and POST /api/bind/:id (x402: the premium).
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -33,7 +34,9 @@ const pinned = new Map<string, bigint>(); // quote id -> premium in tinybars, se
 const binding = new Set<string>(); // quotes being bound right now: one payment path wins, the other is refused or refunded
 const watches = new Map<string, Watch & { lane: string; result?: Bound; refundTx?: string }>(); // plain-transfer payments by quote id
 let personSeq = 0;
-/** A person asking from the page (lanes you-1, you-2, ...), as opposed to the demo's buyer agents. */
+// Person lanes carry this server run's id (date + 3 random characters), so "you-1" after a restart is not the earlier "you-1" on HCS.
+const RUN = `${new Date().toISOString().slice(5, 10).replace("-", "")}${randomUUID().slice(0, 3)}`;
+/** A person asking from the page (lanes you-<run>-1, you-<run>-2, ...), as opposed to the demo's buyer agents. */
 const isPerson = (d: Decision) => d.buyer.startsWith("you-");
 
 async function pinnedPremium(d: Decision): Promise<bigint> {
@@ -230,7 +233,7 @@ const server = createServer(async (req, res) => {
       const account = typeof b.account === "string" && ACCOUNT_ID.test(b.account) ? b.account : undefined;
       const v = admit({ request, session, ip: req.socket.remoteAddress ?? "?", account });
       if (!v.ok) return json(res, v.status, { error: v.why, retryInS: v.retryInS });
-      const lane = `you-${++personSeq}`;
+      const lane = `you-${RUN}-${++personSeq}`;
       publish({ lane, kind: "buyer", title: `you ask: "${request}"`, detail: { request, account: account ?? null } });
       started();
       // the words go to the model as a request to read; only code checks, caps and the reviewed contract decide what is written
