@@ -113,7 +113,7 @@ export async function replayLoan(paceMs = 120): Promise<void> {
     const last = rounds[rounds.length - 1];
     const ltv = (await ltvBps(d.rescue)) / 100;
     const p = await loanPosition();
-    publish({ lane, kind: "keeper", chain: "base-fork", title: `${time(last.updatedAt)} UTC, BTC ${btc(last.answer)}: on mainnet this loan was liquidated at 12:55:28 for a $33,234 penalty. Here it sits at ${ltv.toFixed(2)}% LTV (debt ${(Number(p.debt) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC)` });
+    publish({ lane, kind: "keeper", chain: "base-fork", title: `${time(last.updatedAt)} UTC, BTC ${btc(last.answer)}: on Base that day this loan was liquidated at 12:55:28 for a $33,234 penalty. Here it sits at ${ltv.toFixed(2)}% LTV (debt ${(Number(p.debt) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC)` });
     const liq = await tryOutsideLiquidation();
     publish({ lane, kind: liq.ok ? "error" : "rescue", chain: "base-fork", title: liq.ok ? "outside liquidation possible" : `outside liquidator tries: Morpho says "${liq.reason}"` });
     if (rescue && !liq.ok) {

@@ -284,13 +284,13 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
     </section>
     <!-- LOAN: the real Morpho loan, replayed -->
     <section class="tab" id="tab-loan" hidden>
-      <div class="toolbar"><button class="btn" data-post="/api/demo/buyer/btc-borrower">1 · The borrower's agent asks for cover</button><button class="btn quiet" data-post="/api/demo/loan/replay">2 · Replay the crash of 2026-12-03</button><span class="dim">Morpho cbBTC/USDC loan 0x72e5…6139 on Base, LLTV 86%. Base is a fork of mainnet; the prices are the day's real Chainlink rounds.</span></div>
+      <div class="toolbar"><button class="btn" data-post="/api/demo/buyer/btc-borrower">1 · The borrower's agent asks for cover</button><button class="btn quiet" data-post="/api/demo/loan/replay">2 · Replay the crash of 2026-12-03</button><span class="dim">Morpho cbBTC/USDC loan 0x72e5…6139 on Base, LLTV 86%. Base runs here as a local fork at that morning's block; the prices are the day's real Chainlink rounds.</span></div>
       <div id="loanMap" class="map"></div>
       <div class="split" style="margin-top:12px">
         <div>
           <div class="chart"><svg id="chart" role="img" aria-label="Loan-to-value during the replay"></svg></div>
           <div class="figs">
-            <div class="fig bad"><small>What happened on mainnet</small><b>−$33,234</b><span>liquidated 12:55:28 UTC, 3h15m after crossing 80%</span></div>
+            <div class="fig bad"><small>What happened on Base, 2026-12-03</small><b>−$33,234</b><span>liquidated 12:55:28 UTC, 3h15m after crossing 80%</span></div>
             <div class="fig good"><small>With the rescue right</small><b id="savedV">waiting</b><span id="savedS">replay the crash to measure it</span></div>
           </div>
         </div>
