@@ -201,7 +201,7 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
       </div>
       <div class="examples" id="examples">
         <button>Pay me $1,000 if BTC/USD closes below $20,000 on any day in the next 30 days.</button>
-        <button>I keep my savings in HBAR. Pay me $2,500 if HBAR closes below $0.025 on any day in the next 30 days.</button>
+        <button>I keep my savings in HBAR. Pay me $2,500 if HBAR closes below $0.040 on any day in the next 30 days.</button>
         <button>Insure my wallet against me getting phished. Up to $10,000.</button>
       </div>
       <div class="note" id="askNote"></div>
@@ -280,10 +280,12 @@ const STATIONS = [
   { n: "Data to price it", s: "Data", c: "--blue", check: "data to price it" },
   { n: "Not already triggered", s: "Not yet hit", c: "--blue", check: "not already triggered" },
   { n: "Capacity", s: "Capacity", c: "--blue", check: "capacity" },
-  { n: "Priced", s: "Priced", c: "--amber" },
+  { n: "Priced", s: "Priced", c: "--amber", check: "price at most 25% of cover" },
   { n: "Paid", s: "Paid", c: "--green" },
   { n: "Policy NFT", s: "NFT", c: "--green" },
 ];
+// how a failed check reads on screen: the price rule fails as "price over 25% of cover"
+const failLabel = (name) => name === "price at most 25% of cover" ? "price over 25% of cover" : name;
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const newLane = () => ({ st: Array(11).fill("todo"), at: 0, verdict: null, failed: [], walked: false, error: null, req: "", events: [], quote: null, policy: null });
 const lanes = new Map();
@@ -383,7 +385,7 @@ function mapRow(who, sub, L) {
   const q = L.quote;
   let out = `<div class="out w">working…</div>`;
   if (L.st[0] === "todo") out = `<div class="out w">not asked</div>`;
-  if (refused) out = `<div class="out r">refused<small>${esc(q?.checks?.find((c) => !c.pass)?.name ?? "")}</small></div>`;
+  if (refused) out = `<div class="out r">refused<small>${esc(failLabel(q?.checks?.find((c) => !c.pass)?.name ?? ""))}</small></div>`;
   else if (L.verdict === "bound") out = `<div class="out b">policy written<small>${q ? `${usd(q.coverUsd)} for ${usd(q.premiumUsd)}` : ""}</small></div>`;
   else if (L.walked) out = `<div class="out w">walked away<small>${q ? `${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover` : ""}</small></div>`;
   else if (L.verdict === "quote") out = `<div class="out q">quoted<small>${q ? `${usd(q.coverUsd)} for ${usd(q.premiumUsd)}` : ""}</small></div>`;
@@ -546,9 +548,11 @@ function ticket() {
   if (q.verdict === "refuse") {
     const f = q.checks.filter((c) => !c.pass);
     const first = f.map((c) => [STATIONS.findIndex((s) => s.check === c.name), c]).sort((a, b) => a[0] - b[0])[0];
-    $("ticket").innerHTML = `<div class="stopped"><div class="big">Stopped at check ${first ? first[0] : "?"}: ${esc(first?.[1].name ?? "no recipe")}</div>
+    const where = !first ? "Stopped: no recipe" : first[0] === 8 ? "Stopped at Priced: price over 25% of cover" : `Stopped at check ${first[0]}: ${esc(first[1].name)}`;
+    $("ticket").innerHTML = `<div class="stopped"><div class="big">${where}</div>
       <p>${esc(q.counter?.reply ?? first?.[1].why ?? "")}</p>
-      ${f.length > 1 ? `<p class="dim">Also failed: ${esc(f.slice(1).map((c) => c.name).join(", "))}</p>` : ""}
+      ${first?.[0] === 8 ? `<p class="dim">${esc(first[1].why)}</p>` : ""}
+      ${f.length > 1 ? `<p class="dim">Also failed: ${esc(f.filter((c) => c !== first?.[1]).map((c) => failLabel(c.name)).join(", "))}</p>` : ""}
       ${q.counter?.alternative ? `<div class="alt">It can write instead: <b>${esc(q.counter.alternative)}</b> <button class="btn small quiet" id="useAlt">Ask for this</button></div>` : ""}</div>`;
     $("useAlt")?.addEventListener("click", () => { $("q").value = q.counter.alternative; ask(); });
     return;
