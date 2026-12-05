@@ -51,9 +51,11 @@ On the local node no real wallet can connect, so the page offers a **local test 
 
 `npm run check:person-testnet` runs the same flow on testnet against `NETWORK=testnet npm run server`. A demo buyer account signs the transaction body exactly as a wallet does, and the payment goes through Blocky402 ([links](#on-hedera-testnet)). On testnet the wallet needs `WALLETCONNECT_PROJECT_ID` in `.env` (a free Reown project). HashPack is found through its browser extension, or paired by QR code from the phone.
 
-| Refused, the failed check named | Link the token before paying | Plain transfer, not x402 |
+| Refused, the failed check named | Refused at the price, with a counter-offer | Link the token before paying |
 |---|---|---|
-| ![](docs/screenshots/ask-refused.png) | ![](docs/screenshots/ask-link-token.png) | ![](docs/screenshots/ask-plain-transfer.png) |
+| ![](docs/screenshots/ask-refused.png) | ![](docs/screenshots/ask-price-refused.png) | ![](docs/screenshots/ask-link-token.png) |
+| **Plain transfer**, not x402 | | |
+| ![](docs/screenshots/ask-plain-transfer.png) | | |
 | **Ten buyers** on the same line | **Loan rescue**: −$12,139 instead of −$33,234 | **Depeg claim** paid by the contract |
 | ![](docs/screenshots/board.png) | ![](docs/screenshots/loan-rescue.png) | ![](docs/screenshots/depeg-claim.png) |
 
