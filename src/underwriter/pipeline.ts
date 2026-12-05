@@ -14,6 +14,12 @@ import type { Receipt, Series } from "../data/series.js";
 import { researchLoan, type LoanResearch } from "./loan.js";
 import { book, trackRecord, reserve } from "./book.js";
 
+/** The backtest in one sentence, for the model to cite instead of its own memory (the ticket shows the same counts). */
+export function historyLine(bt: Backtest, termDays: number): string {
+  const n = bt.episodes.length;
+  return `${bt.hits.toLocaleString("en-US")} of ${bt.windows.toLocaleString("en-US")} overlapping ${termDays}-day windows from ${bt.from} to ${bt.to} would have paid (${(bt.hitRate * 100).toFixed(1)}%), in ${n} distinct episode${n === 1 ? "" : "s"}${n ? ` (${bt.episodes.slice(0, 6).map((e) => e.date).join(", ")}${n > 6 ? ", ..." : ""})` : ""}`;
+}
+
 export interface Step {
   at: number;
   kind: "received" | "model" | "research" | "check" | "backtest" | "price" | "decision" | "log" | "error";
@@ -156,7 +162,8 @@ export async function underwrite(buyer: string, request: string, context: Record
     const lp = await ask({
       purpose: "loading", system: LOADING_SYSTEM, schema: Loading,
       prompt: JSON.stringify({
-        request, recipe: r, coverWrittenUsd: d.coverUsd, coverAskedUsd: r.coverUsd, product: d.product, composed: d.composed, backtest: bt, volProb, floor, basisRisk: it.basisRisk,
+        request, recipe: r, coverWrittenUsd: d.coverUsd, coverAskedUsd: r.coverUsd, product: d.product, composed: d.composed,
+        history: historyLine(bt, r.termDays), backtest: bt, volProb, floor, basisRisk: it.basisRisk,
         loan: d.loan ? { ...d.loan, gapSeries: undefined, gapRecipe: undefined, receipts: undefined } : null,
       }),
     });
