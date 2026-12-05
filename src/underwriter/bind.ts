@@ -188,7 +188,9 @@ export async function bind(d: Decision, x402: { txId?: string; payer: string; vi
   const b = await book();
   b.push(policy);
   await saveBook(b);
-  const l = await hcs(lane, { t: "bound", q: d.id, serial: minted.serial, policy: policyAddr, recipeId: d.recipeId, capHbar: Number(capHbar.toFixed(4)), x402: x402.txId ?? null, payer: x402.payer, to: buyerAcct.id, via: x402.via ?? "x402" });
+  // paymentTx: the plain transfer that paid, when it came first. Over x402 the premium settles only after this bind (verify ->
+  // bind -> settle), so it is null here and the next "premium" entry carries the settlement.
+  const l = await hcs(lane, { t: "bound", q: d.id, serial: minted.serial, policy: policyAddr, recipeId: d.recipeId, capHbar: Number(capHbar.toFixed(4)), via: x402.via ?? "x402", paymentTx: x402.txId ?? null, payer: x402.payer, to: buyerAcct.id });
   links.push({ label: `HCS #${l.sequence} bound`, url: l.link, chain: "hedera" });
   return { policy, links };
 }

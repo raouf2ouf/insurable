@@ -211,7 +211,7 @@ const server = createServer(async (req, res) => {
       }
       const txId = (s.settlement as { transaction?: string }).transaction;
       publish({ lane: d.buyer, kind: "x402", title: `premium settled over x402 (${g.payer} → ${r.payTo})`, link: txId ? txLink(txId) : undefined, chain: "hedera" });
-      await hcs(d.buyer, { t: "premium", q: d.id, serial: b.policy.serial, x402: txId ?? null, tinybars: Number(tinybars), via: "x402" });
+      await hcs(d.buyer, { t: "premium", q: d.id, serial: b.policy.serial, via: "x402", paymentTx: txId ?? null, tinybars: Number(tinybars) });
       if (txId) {
         await serially(async () => {
           const bk = await book();
@@ -316,7 +316,7 @@ const server = createServer(async (req, res) => {
           w.state = "bound";
           const extra = t.tinybars - Number(tinybars);
           if (extra > 0) await refund(lane, t, extra, "paid more than the premium");
-          await hcs(lane, { t: "premium", q: d.id, serial: out.policy.serial, x402: null, transfer: t.sdkTxId, tinybars: Number(tinybars), via: "transfer" });
+          await hcs(lane, { t: "premium", q: d.id, serial: out.policy.serial, via: "transfer", paymentTx: t.sdkTxId, tinybars: Number(tinybars) });
           await serially(async () => {
             const bk = await book();
             const p = bk.find((x) => x.serial === out.policy.serial);
