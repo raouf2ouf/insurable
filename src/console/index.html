@@ -86,7 +86,7 @@ h2 .dim{font-weight:500}
 .ticket .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px dashed #c9cfd8;padding-top:12px;gap:8px}
 .ticket .row small{display:block;color:#4a5464;font-size:12.5px}
 .ticket .row b{font:800 24px/1.1 "Figtree";white-space:nowrap}
-.ticket .row .scl{display:block;font-size:12px;color:#4a5464;margin-top:3px}
+.ticket .row .scl{display:block;font-size:12px;color:#4a5464;margin-top:3px;white-space:normal}
 .scl{color:inherit;opacity:.85;white-space:nowrap}
 .ticket .row b em{font-style:normal;font-size:14px;font-weight:600;color:#4a5464}
 .ticket .pays{font-size:13.5px;color:#1f2733;margin-top:6px;line-height:1.4}
@@ -129,6 +129,8 @@ h2 .dim{font-weight:500}
 .map .cell{position:relative;height:36px}
 .map .paystrip{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;font-size:13px;color:var(--faint);padding:8px 0 2px 200px}
 .map .paystrip.pays{flex-wrap:nowrap;align-items:baseline;line-height:1.4}
+.map .paystrip.pays b{flex:none}
+.map .paystrip.pays span{flex:1;min-width:0}
 .map .paystrip b{color:var(--ink);font-weight:800}
 .map .paystrip .on{color:var(--ink)}
 .map .paystrip i{font-style:normal;color:var(--faint)}

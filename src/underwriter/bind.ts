@@ -112,8 +112,8 @@ export function paysWhen(d: Decision): string {
   const amount = r.payout.kind === "fixed" ? `the full ${cap}` : r.payout.kind === "linear" ? `${usd(r.notionalUsd ?? d.coverUsd ?? r.coverUsd)} × (${c.cmp === "below" ? `${r.payout.ref} − reading` : `reading − ${r.payout.ref}`}) / ${r.payout.ref}, up to ${cap}` : `the reported loss, up to ${cap}`;
   if (t.kind === "price") {
     const px = (x: number) => (x >= 10 ? usd(x) : `$${x}`);
-    const when = c.mode === "average" ? `the average of Pyth-signed ${t.feed} prices over ${c.windowHours}h is ${cmp} ${px(c.threshold)}` : `a Pyth-signed ${t.feed} price is ${cmp} ${px(c.threshold)}`;
-    return `Pays ${amount} if ${when} at any time in the next ${days}. Anyone can claim with the signed prices; the policy contract checks them itself (MockPyth on ${config.network}).`;
+    const when = c.mode === "average" ? `the average of Pyth-signed ${t.feed} prices over any ${c.windowHours}h window in the next ${days} is ${cmp} ${px(c.threshold)}` : `any Pyth-signed ${t.feed} price in the next ${days} is ${cmp} ${px(c.threshold)}`;
+    return `Pays ${amount} if ${when}. Anyone can claim with the signed prices; the policy contract checks them itself (MockPyth on ${config.network}).`;
   }
   return `Pays ${amount} if the agent's keeper (${party("keeper").id}) reports ${describeTrigger(r)} within ${days}, with public evidence logged on HCS; the policy contract checks the reported reading against the threshold.`;
 }
