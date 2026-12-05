@@ -95,6 +95,8 @@ h2 .dim{font-weight:500}
 .spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:r 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes r{to{transform:rotate(360deg)}}
 .fallback{font-size:12.5px;color:#4a5464}
+.fbline{font-size:12.5px;color:#4a5464}
+.fbline button{background:none;border:0;padding:0;color:#0a4fd6;font-size:12.5px;text-decoration:underline;cursor:pointer}
 .fallback button{background:none;border:0;padding:0;color:#0a4fd6;font-size:12.5px;text-decoration:underline}
 .xfer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13.5px}
 .xfer code{font-family:"JetBrains Mono",monospace;font-size:13px;overflow-wrap:anywhere;background:#fff;border-radius:4px;padding:1px 5px}
@@ -658,6 +660,7 @@ function ticket() {
       ${f.length > 1 ? `<p class="dim">Also failed: ${esc(f.filter((c) => c !== first?.[1]).map((c) => failLabel(c.name)).join(", "))}</p>` : ""}
       ${q.counter?.alternative ? `<div class="alt">It can write instead: <b>${esc(q.counter.alternative)}</b> <button class="btn small quiet" id="useAlt">Ask for this</button></div>` : ""}</div>`;
     $("useAlt")?.addEventListener("click", () => { $("q").value = q.counter.alternative; ask(); });
+    landed(q.id);
     return;
   }
   const bt = q.backtest;
@@ -669,6 +672,14 @@ function ticket() {
     <div class="fallback" id="fb"></div>
   </div>`;
   renderPay();
+  landed(q.id);
+}
+// when a quote or refusal lands, bring it on screen once (at 1080p the pay box sat below the fold)
+let landedId = null;
+function landed(id) {
+  if (landedId === id) return; landedId = id;
+  const target = $("fb") ?? $("ticket");
+  requestAnimationFrame(() => target.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
 }
 function setPay(p) { payState = p; renderPay(); if (p.k === "done") setTimeout(refreshBalance, 3000); }
 function renderPay() {
@@ -698,12 +709,14 @@ function renderPay() {
     case "error": cls += " err"; msg = esc(p.text); acts = `<button class="btn small" data-act="recheck">Try again</button>`; break;
   }
   el.className = cls;
-  el.innerHTML = `<div class="msg">${msg}</div>${acts ? `<div class="acts">${acts}</div>` : ""}`;
+  // the plain-transfer way sits inside the pay box, right under its button, not below the fold
+  const fbLine = !xfer && !["binding", "sign", "asking"].includes(p.k) ? `<div class="fbline">Wallet not working? <button data-act="xfer">Pay by plain transfer instead</button> (not x402: the money arrives first, and is refunded automatically if the policy can't be written).</div>` : "";
+  el.innerHTML = `<div class="msg">${msg}</div>${acts ? `<div class="acts">${acts}</div>` : ""}${fbLine}`;
   renderFallback();
 }
 function renderFallback() {
   const fb = $("fb"); if (!fb) return;
-  if (!xfer) { fb.innerHTML = `Wallet not working? <button data-act="xfer">Pay by plain transfer instead</button> (not x402: the money arrives first, and is refunded automatically if the policy can't be written).`; return; }
+  if (!xfer) { fb.innerHTML = ""; return; }
   if (xfer.k === "form") {
     fb.innerHTML = `<div class="xfer"><span>From</span><input id="xacct" placeholder="0.0.12345" value="${esc(wallet?.account ?? "")}" inputmode="decimal" aria-label="Your Hedera account id"><button data-act="xstart">Get details</button></div>${xfer.err ? `<div style="color:#b3261e;margin-top:4px">${esc(xfer.err)}</div>` : ""}`;
     return;
