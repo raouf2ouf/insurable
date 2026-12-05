@@ -35,7 +35,8 @@ The model never writes or chooses code in a money path. Floors, checks, capacity
 | `src/config.ts`, `src/bus.ts` | Written by Claude Code |
 | `src/model/*` | Written by Claude Code (claude CLI and API backends, structured output) |
 | `src/data/series.ts`, `src/data/sources.ts`, `src/data/chainlink.ts` | Written by Claude Code. The Chainlink staleness history reads every real round of the feed; nothing is generated. |
-| `src/engine/recipe.ts`, `checks.ts`, `backtest.ts`, `pricing.ts`, `capacity.ts` | Written by Claude Code. The checks and pricing rules follow Raouf's research notes and the scope change he confirmed. |
+| `src/engine/recipe.ts`, `checks.ts`, `backtest.ts`, `pricing.ts`, `capacity.ts` | Written by Claude Code. The checks and pricing rules follow Raouf's research notes and the scope change he confirmed. The 25%-of-cover price rule (2026-12-05) was decided by Raouf's manager. |
+| `test/pricing.test.ts` | Written by Claude Code (vitest, `npm run test:ts`) |
 | `src/underwriter/prompts.ts` | Written by Claude Code (the model's instructions) |
 | `src/underwriter/pipeline.ts`, `loan.ts`, `bind.ts`, `book.ts` | Written by Claude Code |
 | `src/hedera/*` | Written by Claude Code. `saucerswap-check.ts` is the read-only testnet pre-flight. `reserve-swap.ts` is the reserve swap: the model proposes the share, code bounds it. Contract IDs come from SaucerSwap's docs. |

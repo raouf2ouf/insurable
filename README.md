@@ -37,7 +37,7 @@ Needs Docker, Node 22, Foundry, and the `claude` CLI logged in. The console open
 A person, not only our agents, can use Insurable:
 
 1. **Ask** in plain words. Asking is free, and limited per browser session, per IP and per wallet (6, 12 and 6 an hour by default; `ASK_*` in `.env`). The text is untrusted input to the model. The model can only pick a recipe from the schema; code runs the checks, prices, caps and binds as for any agent.
-2. **Watch** the request ride the line: your words, the seven checks (code stops at the first failure and the station turns red), priced, paid, policy NFT. Every research step shows its source.
+2. **Watch** the request ride the line: your words, the seven checks (code stops at the first failure and the station turns red), priced (refused above 25% of cover), paid, policy NFT. Every research step shows its source.
 3. **Get** a ticket (cover, term, premium and premium as a share of the cover, the backtest, the model's loading and its reason) or a refusal naming the failed check, with an alternative it can write.
 4. **Pay** from your own Hedera testnet wallet over x402:
    - The page builds the premium transfer for one node, with Blocky402's fee payer.
@@ -92,7 +92,7 @@ To run it on testnet yourself: put `HEDERA_OPERATOR_ID` and `HEDERA_OPERATOR_KEY
    6. data to price it;
    7. capacity.
 4. Code researches free public data (with a receipt per fetch) and backtests the recipe over every past window of the same length.
-5. Code sets the price floor. The model adds a loading of 1.2–3.0× with a written reason; code clamps it.
+5. Code sets the price floor. The model adds a loading of 1.2–3.0× with a written reason; code clamps it. If the premium comes out above 25% of the cover, code refuses at the price ("price over 25% of cover"). The trigger is then too likely to hit for this to be insurance, and the counter-offer moves the strike further from today's price or shortens the term.
 6. Code caps the cover by the reserve, by 40% of the reserve per trigger family, and by the recipe's capacity. A recipe nobody has written before starts at $2,500 and doubles per clean settlement logged on HCS.
 7. The buyer pays the premium over **x402**, an agent with its own key or a person from their wallet. The agent verifies the payment, binds the policy, then settles, so a failed bind never charges the buyer. A person's account is checked for the NFT token link before anything is written.
 8. Binding mints an **HTS** NFT to the buyer and clones the one reviewed **policy template**, which holds the full cap. Every quote, refusal, bind, premium, rescue and settlement is logged on **HCS**.
@@ -114,6 +114,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | Which recipe fits the words; whether the buyer can influence the outcome | Model (`src/underwriter/prompts.ts`, intake) | Code checks the recipe against the schema and the seven checks (`src/engine/checks.ts`) |
 | Price floor | Code (`src/engine/backtest.ts`, `src/engine/pricing.ts`) | |
 | Loading and its reason | Model (loading) | Clamped to 1.2–3.0×, ≥1.5× for new recipes (`src/engine/pricing.ts`) |
+| Whether the price is still insurance | Code (`priceCheck` in `src/engine/pricing.ts`, tested in `test/pricing.test.ts`) | Premium at most 25% of cover, else refused with a counter-offer |
 | Cover size | Code (`src/engine/capacity.ts`) | On-chain recipe cap (`CoverFactory.recipeCap`) |
 | Counter-offer on a refusal | Model (counter) | Only recipes that pass the checks today; only thresholds not yet crossed |
 | Rescue size and route | Keeper code (`src/keeper/fork.ts`, `planRescue`) from Uniswap quotes | `RescueRight`: ≥80% LTV to act, 68–76% after, fee ≤0.5%, each sale within 3% of the oracle |
@@ -129,6 +130,7 @@ The model never writes code in a money path. Every product, however new, is an i
 | `contracts/src/vendor/` | `LiquidatorBase`, `MorphoLiquidator` from lw-platform (Uniswap v3/v4 hops), credited |
 | `contracts/src/erc8004/` | ERC-8004 Identity and Reputation registries, written from the draft spec |
 | `contracts/test/` | 49 tests. Unit tests: `RescueRight.t.sol` (13, two of them fuzz), `CoverPolicy.t.sol` (17), `ERC8004.t.sol` (11), `ForkReplay.t.sol` (the real loan on a Base fork). Fuzz and invariant tests on the money paths: `CoverInvariants.t.sol` (pays at most once, never above cover, reserve conserved, never above recipe or family caps) and `ERC8004Invariants.t.sol` (no self-feedback under any approvals or transfers). |
+| `test/pricing.test.ts` | The price rule (premium at most 25% of cover), with vitest: `npm run test:ts` |
 | `src/identity/erc8004.ts` | Registration file, registry deploy, buyer feedback, reputation reads |
 | `src/underwriter/pipeline.ts` | One request from words to decision |
 | `src/engine/` | Recipe schema and reviewed recipes, checks, backtest, pricing, capacity |
@@ -268,7 +270,6 @@ Pools found on 2026-12-03:
 - No history for `evm-event` (pause, governance) and `public-feed` triggers. They are refused at "data to price it". Chainlink staleness (`oracle-stale`) is built, backtested on every round of the feed since 2024.
 - No Base Sepolia deployment; the fork shows the real case.
 - Uniswap v4 hops are present but not exercised (v3 qualifies for the prize).
-- No cap on premium against cover: a request whose strike sits close to today's price gets a quote near the cover itself (98% in one test, 77.7% for the board's market maker). The ticket shows the share. An agent buyer walks away above 10%; a person has to read it.
 
 ## Credits and AI use
 
