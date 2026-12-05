@@ -173,6 +173,58 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
 .opt:disabled{opacity:.55;cursor:default}
 .qr{display:grid;justify-items:center;gap:10px;text-align:center}
 .qr img{background:#fff;border-radius:10px;padding:6px;width:220px;height:220px}
+/* all requests */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:11px 14px}
+.kpi small{display:block;color:var(--dim);font-size:13px}
+.kpi b{display:block;font:700 24px/1.15 "Figtree";margin:3px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi span{display:block;color:var(--dim);font-size:12.5px;line-height:1.35}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.chartcard{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 14px}
+.chartcard h3{font:700 14px "Figtree";margin:0 0 2px}
+.chartcard p{margin:0 0 10px;color:var(--dim);font-size:12.5px}
+.bars{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:5px 10px;align-items:center;font-size:13px}
+.bars .lab{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .lab.hit{color:var(--ink)}
+.bars .trk{position:relative;height:24px;display:flex;align-items:center;gap:6px}
+.bars .bar{height:14px;background:var(--blue);border-radius:0 4px 4px 0;min-width:0}
+.bars .val{font-variant-numeric:tabular-nums;color:var(--ink);font-size:12.5px}
+.bars .trk:hover .bar,.bars .trk:focus .bar,.meter:hover .fill,.meter:focus .fill{filter:brightness(1.25)}
+.meters{display:grid;gap:9px;font-size:13px}
+.meter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;outline-offset:2px}
+.meter .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter .fg{color:var(--dim);font-variant-numeric:tabular-nums;font-size:12.5px}
+.meter .track{grid-column:1/3;height:8px;border-radius:4px;background:#1b2740;overflow:hidden}
+.meter .fill{height:100%;border-radius:4px;background:var(--blue)}
+.meter .fill.warn{background:var(--amber)}.meter .fill.full{background:var(--red)}
+.repstrip{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:baseline;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:10px 14px;font-size:13.5px;margin-bottom:16px}
+.repstrip b{color:var(--violet)}
+.filters{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--dim);flex-wrap:wrap}
+.filters button{background:none;border:1px solid var(--edge);border-radius:999px;color:var(--dim);font-size:13px;padding:3px 11px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.reqs{display:grid;grid-template-columns:62px minmax(0,150px) minmax(0,1fr) 158px minmax(0,130px) 104px;column-gap:12px;font-size:13.5px}
+.reqs>div{padding:8px 0;border-top:1px solid var(--edge);min-width:0}
+.reqs .h{color:var(--dim);font-size:12.5px;font-weight:700;border-top:0;padding-top:0}
+.reqs .t{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--faint)}
+.reqs .t a{color:var(--faint)}
+.reqs .w b{display:block;font-weight:700;line-height:1.25}
+.reqs .w small{display:block;color:var(--dim);font-size:12px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:0 7px;margin-top:2px}
+.tag.ours{background:#232a36;color:var(--dim)}.tag.person{background:#10331f;color:var(--green-ink)}.tag.outside{background:#2e2615;color:var(--amber)}
+.reqs .q{color:var(--ink);line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.reqs .q.none{color:var(--faint);font-style:italic}
+.reqs .q small{color:var(--faint);font-size:12px}
+.reqs .ml svg{display:block;width:154px;height:22px}
+.reqs .o{font-weight:700;line-height:1.3}
+.reqs .o small{display:block;font-weight:500;color:var(--dim);font-size:12px}
+.reqs .m{text-align:right;font-variant-numeric:tabular-nums;line-height:1.35}
+.reqs .m small{display:block;color:var(--dim);font-size:12px}
+.reqs .live{background:linear-gradient(90deg,rgba(255,180,0,.06),transparent)}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#0b0e13;border:1px solid var(--edge);border-radius:8px;padding:6px 9px;font-size:12.5px;max-width:280px;display:none}
+#tip b{display:block;font-size:14px}
+#tip span{color:var(--dim)}
+@media(max-width:1100px){.charts{grid-template-columns:1fr}}
+@media(max-width:760px){.reqs{grid-template-columns:52px minmax(0,1fr) 154px}.reqs .h:nth-child(3),.reqs .h:nth-child(5),.reqs .h:nth-child(6),.reqs .q,.reqs .m{display:none}.reqs .o{grid-column:2/4;padding-top:0;border-top:0}}
 @media(max-width:1280px){.chip.rep{display:none}}
 @media(max-width:1100px){.app{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--edge)}.stage{overflow:visible}.app{height:auto}}
 @media(max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 16px}.chips{margin-left:0;justify-content:flex-start}.stage{padding:14px 16px}.cols,.split{grid-template-columns:1fr}.lineband{height:190px}.map{grid-template-columns:110px repeat(11,minmax(0,1fr)) 0}.map .hd:not(.grp){font-size:0}.map .out{visibility:hidden;overflow:hidden;padding:0;height:0;font-size:0}.ask{flex-direction:column}.ask .go{flex-direction:row;align-items:center}}
@@ -184,6 +236,7 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
   <div class="mark"><i></i>Insurable</div>
   <nav role="tablist">
     <button role="tab" aria-selected="true" data-tab="ask">Ask</button>
+    <button role="tab" aria-selected="false" data-tab="ledger">All requests</button>
     <button role="tab" aria-selected="false" data-tab="loan">Loan rescue</button>
     <button role="tab" aria-selected="false" data-tab="board">Ten buyers</button>
     <button role="tab" aria-selected="false" data-tab="claim">Depeg claim</button>
@@ -210,6 +263,17 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
         <section><h2>What it found <span class="dim">with sources</span></h2><ul class="found" id="found"><li class="empty">Ask something. The agent reads your words, checks them against seven rules, researches the history and prices it, or says which rule failed.</li></ul></section>
         <section><h2>Your ticket</h2><div id="ticket"><div class="waiting">The quote or the refusal lands here. Asking is free; paying needs a Hedera testnet wallet.</div></div></section>
       </div>
+    </section>
+    <!-- ALL REQUESTS: every decision on the HCS log, with the book's numbers -->
+    <section class="tab" id="tab-ledger" hidden>
+      <div class="kpis" id="kpis"><div class="kpi"><small>Reading the HCS log…</small></div></div>
+      <div class="charts">
+        <div class="chartcard"><h3>Where refusals stopped</h3><p>Requests refused, by the first check that failed (station order)</p><div class="bars" id="stopsChart"></div></div>
+        <div class="chartcard"><h3>Capacity used per trigger family</h3><p id="capNote">Cover in force against the 40%-of-reserve limit per family</p><div class="meters" id="capChart"></div></div>
+      </div>
+      <div class="repstrip" id="repStrip"></div>
+      <div class="filters" id="whoFilter">Show <button aria-pressed="true" data-who="all">All</button><button aria-pressed="false" data-who="ours">Our demo agents</button><button aria-pressed="false" data-who="person">People</button><button aria-pressed="false" data-who="outside">Outside agents</button><span id="ledgerNote" style="margin-left:auto"></span></div>
+      <div class="reqs" id="reqs"></div>
     </section>
     <!-- LOAN: the real Morpho loan, replayed -->
     <section class="tab" id="tab-loan" hidden>
@@ -253,6 +317,7 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
     <p class="scale" id="scale"></p>
   </aside>
 </div>
+<div id="tip" role="tooltip"></div>
 <dialog id="wdlg">
   <div id="wbody"></div>
   <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn quiet small" id="wclose">Close</button></div>
@@ -293,7 +358,7 @@ function laneOf(id) { if (!lanes.has(id)) lanes.set(id, newLane()); return lanes
 
 function advance(L, e) {
   const t = e.title || "";
-  if (e.kind === "buyer" && (t.includes(" asks: ") || t.startsWith("you ask: "))) { const fresh = newLane(); fresh.req = e.detail?.request ?? t.split(/ asks: | ask: /)[1]?.replace(/^"|"$/g, ""); Object.assign(L, fresh); L.st[0] = "now"; return; }
+  if (e.kind === "buyer" && (t.includes(" asks: ") || t.startsWith("you ask: "))) { const fresh = newLane(); fresh.req = e.detail?.request ?? t.split(/ asks: | ask: /)[1]?.replace(/^"|"$/g, ""); if (t.startsWith("outside agent ")) fresh.outside = true; Object.assign(L, fresh); L.st[0] = "now"; return; }
   if (e.kind === "model" && L.st[0] !== "pass") { L.st[0] = "pass"; L.at = 1; }
   if (e.kind === "check") {
     const name = (e.detail?.name) || t.replace(/^(pass|FAIL): /, "");
@@ -492,6 +557,7 @@ async function loadState() {
   $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of the reserve per trigger family</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
   renderBoard(); renderLoanMap();
   const ld = state.book?.find((p) => p.buyer === "dao-treasury" && p.status === "active");
+  if (ledgerData && !$("tab-ledger").hidden) renderLedger();
   if (ld) { $("cPol").textContent = `#${ld.serial}`; $("cPolS").textContent = `${usd(ld.coverUsd)} of USDC depeg cover, holds ${ld.capHbar.toFixed(2)} HBAR`; }
 }
 
@@ -501,6 +567,7 @@ document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click
   document.querySelectorAll(".tab").forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   try { localStorage.setItem("insurable-tab", b.dataset.tab); } catch {}
   drawLine(mine ? laneOf(mine) : null); drawChart();
+  if (b.dataset.tab === "ledger") loadLedger();
 }));
 document.querySelectorAll("[data-post]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await fetch(b.dataset.post, { method: "POST" }).catch(() => {}); setTimeout(() => { b.disabled = false; }, 3000); }));
 
@@ -737,9 +804,116 @@ async function connectWc() {
   }
 }
 
+// ------------------------------------------------------------ all requests (the HCS log joined with the book)
+let ledgerData = null, ledgerWho = "all", ledgerTimer = null;
+const STOP_LABEL = { "price at most 25% of cover": "price over 25% of cover", "no recipe": "no recipe fits" };
+function scheduleLedger(ms = 2500) { clearTimeout(ledgerTimer); ledgerTimer = setTimeout(loadLedger, ms); }
+let ledgerRetries = 0;
+async function loadLedger() {
+  try { ledgerData = await (await fetch("/api/ledger")).json(); } catch { return; }
+  renderLedger();
+  // the mirror node trails the live stream by a few seconds: read again until it has every entry this page has seen
+  const seen = Math.max(0, ...[...hcsSeen].map(Number));
+  if (ledgerData.lastSeq < seen && ledgerRetries++ < 10) scheduleLedger(3000); else ledgerRetries = 0;
+}
+// a decision's position on the line, from the checks logged on HCS (the same stations as the Ask tab)
+function laneFromRow(r) {
+  const L = newLane(); L.st[0] = "pass";
+  STATIONS.forEach((st, i) => { if (st.check && st.check in r.checks) L.st[i] = r.checks[st.check] ? "pass" : "fail"; });
+  if (r.verdict === "quote") { for (let i = 1; i <= 8; i++) if (L.st[i] === "todo") L.st[i] = "pass"; L.at = 8; L.verdict = "quote"; }
+  else { L.verdict = "refuse"; const i = STATIONS.findIndex((s) => s.check === r.stoppedAt); L.at = i > 0 ? i : 1; }
+  if (r.serial !== undefined) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
+  return L;
+}
+function miniLine(L) {
+  const W = 154, y = 11, xs = STATIONS.map((_, i) => 7 + i * 14);
+  const refused = L.verdict === "refuse", stop = refused ? L.at : -1;
+  let o = "";
+  for (let i = 1; i < 11; i++) {
+    const on = L.st[i] === "pass" || (refused && i === stop) || (!L.verdict && i <= L.at && L.st[0] !== "todo");
+    const col = refused && i === stop ? css("--red") : refused && i > stop ? "#1e242e" : on ? css(STATIONS[i].c) : "#262d38";
+    o += `<line x1="${xs[i - 1]}" x2="${xs[i]}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="4"/>`;
+  }
+  STATIONS.forEach((st, i) => {
+    const v = L.st[i], here = i === L.at && !refused && L.verdict !== "bound" && L.verdict !== "quote";
+    const fill = v === "fail" ? css("--red") : v === "pass" ? css(st.c) : css("--bg");
+    const stroke = v === "fail" ? css("--red") : v === "pass" ? css(st.c) : refused && i > stop ? "#1e242e" : "#3a4352";
+    o += `<circle cx="${xs[i]}" cy="${y}" r="${here ? 5 : 3.5}" fill="${fill}" stroke="${here ? css("--amber") : stroke}" stroke-width="${here ? 2.5 : 1.5}"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} 22" role="img" aria-label="${esc(refused ? `stopped at ${STATIONS[stop]?.n}` : L.verdict === "bound" ? "policy written" : L.verdict === "quote" ? "priced" : `at ${STATIONS[L.at]?.n}`)}">${o}</svg>`;
+}
+const OUT = { refused: ["r", "Refused"], "not bought": ["w", "Quoted, not bought"], "walked away": ["w", "Walked away"], written: ["b", "Policy written"], rescued: ["b", "Rescued"], "paid out": ["b", "Paid out"], expired: ["w", "Expired"] };
+function whoCell(who, name, account, lane) {
+  const tag = who === "ours" ? `<span class="tag ours">our demo agent</span>` : who === "person" ? `<span class="tag person">person</span>` : `<span class="tag outside">outside agent</span>`;
+  return `<div class="w"><b>${esc(name)}</b>${account ? `<small class="mono">${esc(account)}</small>` : who === "ours" ? `<small class="mono">${esc(lane)}</small>` : ""}${tag}</div>`;
+}
+function renderLedger() {
+  const d = ledgerData; if (!d || !state) return;
+  const st = d.stats, n = (x) => x.toLocaleString("en-US");
+  $("kpis").innerHTML = [
+    ["Requests decided", n(st.decided), `${n(st.byWho.ours)} our demo agents · ${n(st.byWho.person)} people · ${n(st.byWho.outside)} outside agents`],
+    ["Policies written", n(st.written), `of ${n(st.quoted)} quoted · ${n(st.walked)} walked away · ${n(st.notBought)} not bought`],
+    ["Refused", n(st.refused), "each with the failed check named"],
+    ["Premiums received", `${st.premiums.hbar.toFixed(st.premiums.hbar < 1 ? 4 : 2)} HBAR`, `${n(st.premiums.payments)} payments: ${n(st.premiums.payments - st.premiums.byTransfer)} over x402, ${n(st.premiums.byTransfer)} by plain transfer`],
+    ["Cover in force", usd(st.inForce.coverUsd), `${n(st.inForce.policies)} policies; their contracts hold ${st.inForce.capHbar.toFixed(2)} HBAR`],
+    ["Claims paid · rescues", `${n(st.claims)} · ${n(st.rescues)}`, "paid by policy contracts; rescues by the keeper"],
+  ].map(([k, v, sub]) => `<div class="kpi"><small>${esc(k)}</small><b>${esc(v)}</b><span>${esc(sub)}</span></div>`).join("");
+  // refusals by station: one series, one hue, station order kept
+  const max = Math.max(1, ...st.stops.map((x) => x.n));
+  $("stopsChart").innerHTML = st.stops.filter((x) => x.n > 0 || x.station !== "no recipe").map((x) => {
+    const label = STOP_LABEL[x.station] ?? x.station;
+    return `<div class="lab${x.n ? " hit" : ""}" title="${esc(label)}">${esc(label)}</div><div class="trk" tabindex="0" data-tip="${esc(`${x.n}|${x.n === 1 ? "refusal" : "refusals"} stopped at ${label}`)}">${x.n ? `<div class="bar" style="width:calc((100% - 34px) * ${x.n / max})"></div>` : ""}<span class="val">${x.n}</span></div>`;
+  }).join("");
+  // capacity per family: a meter per row against the 40% limit, filled by severity
+  $("capNote").textContent = `Cover in force per family against ${Math.round(st.familyShareMax * 100)}% of the reserve (${usd(st.reserve.usd)} of cover, ${st.reserve.hbar.toFixed(0)} HBAR), as the quoting code computes it`;
+  $("capChart").innerHTML = st.families.length ? st.families.map((f) => {
+    const r = f.limitUsd > 0 ? f.usedUsd / f.limitUsd : 0;
+    const pc = r * 100 < 1 && r > 0 ? (r * 100).toFixed(2) : Math.round(r * 100);
+    return `<div class="meter" tabindex="0" data-tip="${esc(`${pc}% of the limit|${f.family}: ${usd(f.usedUsd)} in force, limit ${usd(f.limitUsd)}`)}"><span class="nm">${esc(f.family)}</span><span class="fg">${usd(f.usedUsd)} of ${usd(f.limitUsd)} · ${pc}%</span><div class="track"><div class="fill${r >= 1 ? " full" : r >= 0.75 ? " warn" : ""}" style="width:${Math.min(100, r * 100)}%"></div></div></div>`;
+  }).join("") : `<div class="dim">No policy in force.</div>`;
+  const i = state.identity, tags = i?.reputation?.tags || {};
+  $("repStrip").innerHTML = i ? `<b>ERC-8004 agent #${i.agentId}</b><span>${i.reputation?.clients ?? 0} client${i.reputation?.clients === 1 ? "" : "s"} gave feedback</span>` +
+    (Object.keys(tags).length ? Object.entries(tags).map(([k, v]) => `<span>${esc(k)}: ${v.count} × ${k === "net-saving-usd" ? `mean ${usd(v.mean)}` : `mean ${Math.round(v.mean)}`}</span>`).join("") : `<span class="dim">no feedback yet</span>`) +
+    `<a href="${esc(i.links.reputation)}" target="_blank" rel="noopener">registry</a>` : `<span class="dim">no ERC-8004 identity on this network</span>`;
+  $("ledgerNote").textContent = `${n(d.entries)} entries on HCS topic ${d.topic} · play money: $1 of cover = ${d.moneyScale} USD of HBAR`;
+  // the rows: requests still on the line (live), then every decision on the log, newest first
+  const live = [...lanes.entries()].filter(([lane, L]) => L.st[0] !== "todo" && !L.quote && !L.error).map(([lane, L]) => {
+    const b = state.buyers.find((x) => x.handle === lane);
+    const who = lane.startsWith("you-") ? "person" : b && !L.outside ? "ours" : "outside";
+    return { live: true, lane, who, name: who === "ours" ? b.name : who === "person" ? "A person" : `Outside agent "${lane}"`, request: L.req, L };
+  });
+  const rows = [...live, ...d.rows].filter((r) => ledgerWho === "all" || r.who === ledgerWho);
+  const head = `<div class="h">When</div><div class="h">Who</div><div class="h">Their words</div><div class="h">On the line</div><div class="h">Outcome</div><div class="h" style="text-align:right">Cover · premium</div>`;
+  $("reqs").innerHTML = head + (rows.length ? rows.slice(0, 200).map((r) => {
+    if (r.live) return `<div class="t live">now</div><div class="live">${whoCell(r.who, r.name, null, r.lane)}</div><div class="q live">${esc(r.request || "")}</div><div class="ml live">${miniLine(r.L)}</div><div class="o live" style="color:var(--amber)">On the line<small>${esc(STATIONS[r.L.at]?.n ?? "")}</small></div><div class="m live"></div>`;
+    const [cls, label] = OUT[r.outcome] ?? ["w", r.outcome];
+    const why = r.outcome === "refused" ? (STOP_LABEL[r.stoppedAt] ?? r.stoppedAt) : r.serial !== undefined ? `#${r.serial}${r.via === "transfer" ? " · plain transfer" : r.via ? " · x402" : ""}` : r.product ?? "";
+    const words = r.request ? `${esc(r.request)}${r.words === "standing request" ? ` <small>(its standing request)</small>` : ""}` : "words not stored (asked before this view existed)";
+    return `<div class="t">${esc(new Date(r.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }))}<br>${esc(new Date(r.at).toTimeString().slice(0, 5))}<br><a href="${esc(r.link ?? "#")}" target="_blank" rel="noopener">#${r.seq}</a></div>` +
+      `<div>${whoCell(r.who, r.name, r.account, r.lane)}</div><div class="q${r.request ? "" : " none"}">${words}</div><div class="ml">${miniLine(laneFromRow(r))}</div>` +
+      `<div class="o out ${cls}">${esc(label)}<small>${esc(why)}</small></div>` +
+      `<div class="m">${r.coverUsd ? usd(r.coverUsd) : "—"}<small>${r.premiumUsd !== undefined ? usd(r.premiumUsd) : ""}${r.premiumHbar !== undefined ? ` · ${r.premiumHbar.toFixed(4)} HBAR` : ""}</small></div>`;
+  }).join("") : `<div class="dim" style="grid-column:1/-1">No request yet${ledgerWho !== "all" ? " from this group" : ""}.</div>`);
+}
+$("whoFilter").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  ledgerWho = b.dataset.who;
+  $("whoFilter").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderLedger();
+});
+// one tooltip for the charts: value first, then what it is (text only)
+function showTip(el, x, y) {
+  const [v, what] = (el.dataset.tip || "").split("|"), t = $("tip");
+  t.replaceChildren(Object.assign(document.createElement("b"), { textContent: v }), Object.assign(document.createElement("span"), { textContent: what ?? "" }));
+  t.style.display = "block"; t.style.left = `${Math.min(x + 14, innerWidth - 290)}px`; t.style.top = `${y + 14}px`;
+}
+document.addEventListener("pointermove", (e) => { const el = e.target.closest?.("[data-tip]"); if (el) showTip(el, e.clientX, e.clientY); else $("tip").style.display = "none"; });
+document.addEventListener("focusin", (e) => { const el = e.target.closest?.("[data-tip]"); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left, r.bottom); } });
+document.addEventListener("focusout", () => { $("tip").style.display = "none"; });
+
 // ------------------------------------------------------------ events
 function onEvent(e) {
-  if (e.kind === "hcs") return onHcs(e);
+  if (e.kind === "hcs") { if (ledgerOpen()) scheduleLedger(4000); return onHcs(e); }
   if (e.kind === "reputation") loadState();
   if (e.lane === "keeper" || e.lane === "book" || e.lane === "server") return onKeeper(e);
   const L = laneOf(e.lane);
@@ -752,7 +926,9 @@ function onEvent(e) {
   }
   if (e.lane === "btc-borrower") renderLoanMap(); else if (!e.lane.startsWith("you-")) renderBoard();
   if (e.kind === "bound" || e.kind === "payout") loadState();
+  if (ledgerOpen()) { if (["quote", "bound", "payout", "rescue", "hcs"].includes(e.kind)) scheduleLedger(); else if (e.kind === "buyer" || e.kind === "check" || e.kind === "decision") renderLedger(); }
 }
+const ledgerOpen = () => !$("tab-ledger").hidden;
 const es = new EventSource("/api/events");
 let opened = false;
 es.onopen = () => { if (opened) location.reload(); opened = true; };
