@@ -6,6 +6,8 @@ import { buyer } from "./buyers.js";
 import { buyerKeys, loadDeployment } from "../hedera/deployments.js";
 import { payingFetch } from "../x402/index.js";
 import { DEMO_TOKEN } from "../server/ledger.js";
+import { activeLoanPolicy } from "../engine/capacity.js";
+import type { BoundPolicy } from "../underwriter/book.js";
 
 const BASE = () => `http://127.0.0.1:${config.port}`;
 
@@ -14,6 +16,16 @@ export async function runBuyer(handle: string): Promise<void> {
   const dep = loadDeployment();
   const acct = dep.buyers[handle];
   const key = buyerKeys()[handle];
+  // a loan's agent that already holds an open policy on its loan does not buy a second one (one loss, one policy): no request,
+  // no model call, no premium. The underwriter would refuse it anyway (capacity: "already covers this loan").
+  if (b.context?.marketId && b.context?.borrower) {
+    const st = (await (await fetch(`${BASE()}/api/state`)).json()) as { book: BoundPolicy[] };
+    const held = activeLoanPolicy(st.book.filter((p) => p.holder === acct?.id || p.buyer === handle), String(b.context.marketId), String(b.context.borrower));
+    if (held) {
+      publish({ lane: handle, kind: "buyer", title: `${b.name}: already covered by #${held.serial} (until ${held.endsAt.slice(0, 10)}), so it does not buy again: one loss, one policy`, detail: { policy: held } });
+      return;
+    }
+  }
   publish({ lane: handle, kind: "buyer", title: `${b.name} (${acct?.id}) asks: "${b.request}"` });
   const q = await (await fetch(`${BASE()}/api/quote`, { method: "POST", headers: { "content-type": "application/json", "x-insurable-demo": DEMO_TOKEN }, body: JSON.stringify({ buyer: handle, request: b.request, context: b.context }) })).json() as {
     id: string; verdict: string; premiumUsd?: number; coverUsd?: number; error?: string;

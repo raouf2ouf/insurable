@@ -12,6 +12,8 @@ import { party } from "../hedera/accounts.js";
 import { loadDeployment } from "../hedera/deployments.js";
 import { FEEDS } from "../engine/recipe.js";
 import { book, saveBook } from "../underwriter/book.js";
+import { activeLoanPolicy } from "../engine/capacity.js";
+import { CBBTC_USDC_MARKET, LOAN_BORROWER } from "../demo/buyers.js";
 
 const lane = "keeper";
 const PENALTY_USD = 33_234; // the real liquidation penalty this loan paid on mainnet, 2026-12-03 12:55:28 UTC
@@ -65,7 +67,7 @@ let replaying = false;
 
 /**
  * Replays the real Chainlink rounds of 2026-12-03 and lets the keeper do its job. `paceMs`: delay between rounds on screen.
- * It rescues under the policy whose rescue right is on the fork: the one button 1 just wrote. After a server restart (fresh fork,
+ * It rescues under the policy whose rescue right is on the fork: the one covering this loan (button 1 writes it, or finds it). After a server restart (fresh fork,
  * no right registered yet) it registers the newest active loan policy in the book, so the rescue, the HCS entry and the rating
  * all name the same policy.
  */
@@ -75,8 +77,8 @@ export async function replayLoan(paceMs = 120): Promise<void> {
   try {
     const d = await prepareLoanFork();
     if (coverSerial === null) {
-      const p = (await book()).filter((x) => x.buyer === "btc-borrower" && x.status === "active").sort((a, b) => b.serial - a.serial)[0];
-      if (!p) throw new Error("no active loan policy: press 1 first");
+      const p = activeLoanPolicy(await book(), CBBTC_USDC_MARKET, LOAN_BORROWER);
+      if (!p) throw new Error("no open policy covers this loan: press 1 first");
       await bindLoan(p.serial, Math.max(1, Math.ceil((Date.parse(p.endsAt) - Date.now()) / 86_400_000)));
     }
     const serial = coverSerial!;

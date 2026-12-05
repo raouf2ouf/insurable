@@ -8,7 +8,7 @@ import { chainlinkStaleness } from "../data/chainlink.js";
 import { backtest, barrierProb, realizedVol, type Backtest } from "../engine/backtest.js";
 import { dataExists, independentReading, lossValued, measurable, notControlled, notYetTriggered, type Check } from "../engine/checks.js";
 import { clampLoading, floorRate, pct, priceCheck, usd, wholeDollars, type Floor } from "../engine/pricing.js";
-import { capacity, recipeCapUsd, type CapacityResult } from "../engine/capacity.js";
+import { activeLoanPolicy, capacity, recipeCapUsd, type CapacityResult } from "../engine/capacity.js";
 import { binance, dvol, ecbFx, llamaPool, morphoUtilization } from "../data/sources.js";
 import type { Receipt, Series } from "../data/series.js";
 import { researchLoan, type LoanResearch } from "./loan.js";
@@ -51,6 +51,7 @@ export interface Decision {
   requestedCoverUsd?: number;
   capacity?: CapacityResult;
   counter?: CounterOffer;
+  coveredBy?: number; // loan cover: the open policy that already covers this loan
   loan?: LoanResearch;
   basisRisk?: string;
   model: { calls: number; ms: number; backend: string };
@@ -136,7 +137,11 @@ export async function underwrite(buyer: string, request: string, context: Record
     const track = d.recipeId ? await trackRecord(d.recipeId) : { settledClean: 0 };
     const cap = recipeCapUsd(rev ? rev.seedCapUsd : r.trigger.kind === "loan-ltv" ? 50_000 : null, track);
     const res = await reserve();
-    d.capacity = capacity(res.usd, await book(), family(r), cap);
+    const bk = await book();
+    // one loss, one policy: a loan already covered by an open policy gets no second one, whoever asks
+    const covering = r.trigger.kind === "loan-ltv" && d.loan ? activeLoanPolicy(bk, d.loan.marketId, d.loan.borrower) : undefined;
+    d.coveredBy = covering?.serial;
+    d.capacity = capacity(res.usd, bk, family(r), cap, covering);
     d.requestedCoverUsd = r.coverUsd;
     d.coverUsd = wholeDollars(Math.min(r.coverUsd, d.capacity.allowedUsd));
     const ok = d.coverUsd > 0;
@@ -183,7 +188,12 @@ export async function underwrite(buyer: string, request: string, context: Record
       step("decision", `QUOTE: cover ${usd(d.coverUsd!)} for ${usd(d.premiumUsd)} (${pct(d.premiumUsd / d.coverUsd!)}), ${r.termDays} days`);
     }
   }
-  if (d.verdict !== "quote") {
+  if (d.verdict !== "quote" && d.coveredBy !== undefined && checks.filter((c) => !c.pass).every((c) => c.name === "capacity")) {
+    // nothing to counter-offer: the loan is covered already. Said by code, no model call.
+    d.counter = { reply: `Policy #${d.coveredBy} already covers this loan. One loss gets one policy, so no second cover is written while it is open.`, alternative: null, alternativeFamily: null, alternativeCoverUsd: null };
+    d.backtest ??= bt;
+    step("decision", `REFUSED: capacity (policy #${d.coveredBy} already covers this loan)`);
+  } else if (d.verdict !== "quote") {
     const failed = checks.filter((c) => !c.pass);
     const coverable = await coverableNow();
     // a refusal on price comes with what was priced, so the counter-offer can move the strike away from today's reading

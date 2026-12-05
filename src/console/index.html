@@ -294,7 +294,7 @@ dialog h3{font:800 20px "Figtree";margin:0 0 12px}
       <div class="kpis" id="kpis"><div class="kpi"><small>Reading the HCS log…</small></div></div>
       <div class="charts">
         <div class="chartcard"><h3>Where refusals stopped</h3><p>Requests refused, by the first check that failed (station order)</p><div class="bars" id="stopsChart"></div></div>
-        <div class="chartcard"><h3>Capacity used per trigger family</h3><p id="capNote">Cover in force against the 40%-of-reserve limit per family</p><div class="meters" id="capChart"></div></div>
+        <div class="chartcard"><h3>Capacity used per trigger family</h3><p id="capNote">Cover in force against the 40%-of-total-capital limit per family</p><div class="meters" id="capChart"></div></div>
       </div>
       <div class="repstrip" id="repStrip"></div>
       <div class="filters" id="whoFilter">Show <button aria-pressed="true" data-who="all">All</button><button aria-pressed="false" data-who="ours">Our demo agents</button><button aria-pressed="false" data-who="person">People</button><button aria-pressed="false" data-who="outside">Outside agents</button><span id="ledgerNote" style="margin-left:auto"></span></div>
@@ -410,6 +410,7 @@ function advance(L, e) {
   if (e.kind === "bind" && t.includes("sent to")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "bound") { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; L.policy = e.detail; }
   if (e.kind === "buyer" && t.includes("walks away")) L.walked = true;
+  if (e.kind === "buyer" && t.includes(": already covered by #")) { L.covered = Number(t.match(/already covered by #(\d+)/)[1]); L.error = null; }
   if (e.kind === "buyer" && t.includes("holds policy")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "error") L.error = t;
 }
@@ -491,6 +492,7 @@ function mapRow(who, sub, L) {
   else if (L.verdict === "bound") out = `<div class="out b">policy written<small>${q ? `${usd(q.coverUsd)} for ${usd(q.premiumUsd)}` : ""}</small></div>`;
   else if (L.walked) out = `<div class="out w">walked away<small>${q ? `${(q.premiumUsd / q.coverUsd * 100).toFixed(1)}% of cover` : ""}</small></div>`;
   else if (L.verdict === "quote") out = `<div class="out q">quoted<small>${q ? `${usd(q.coverUsd)} for ${usd(q.premiumUsd)}` : ""}</small></div>`;
+  if (L.covered && !L.verdict) out = `<div class="out b">already covered<small>by policy #${L.covered}</small></div>`;
   if (L.error) out = `<div class="out r">error<small>${esc(L.error.slice(0, 40))}</small></div>`;
   return `<div class="who">${esc(who)}<small>${esc(sub)}</small></div>${cells}${out}`;
 }
@@ -601,7 +603,7 @@ async function loadState() {
     (i ? `<span class="chip rep"><a href="${esc(i.links.identity)}" target="_blank" rel="noopener">ERC-8004 agent #${i.agentId}</a> · ${esc(rep)}</span>` : "");
   $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener" title="HashScan opens the topic on its Summary tab; the messages are under Messages. Each entry here links to its own message transaction.">topic ${esc(state.hedera.topic)}</a>`;
   $("scale").textContent = `Reserve ${state.reserve.hbar.toFixed(0)} HBAR. Play money, ${scaleRule()} ($1 of cover is reserved as ${state.moneyScale} USD of HBAR). Prices, history and the loan are real. Model: ${state.model}.`;
-  $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of the reserve per trigger family</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
+  $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of total capital per trigger family; one open policy per loan</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
   renderBoard(); renderLoanMap();
   const ld = state.book?.find((p) => p.buyer === "dao-treasury" && p.status === "active");
   if (ledgerData && !$("tab-ledger").hidden) renderLedger();
@@ -923,7 +925,7 @@ function renderLedger() {
     return `<div class="lab${x.n ? " hit" : ""}" title="${esc(label)}">${esc(label)}</div><div class="trk" tabindex="0" data-tip="${esc(`${x.n}|${x.n === 1 ? "refusal" : "refusals"} stopped at ${label}`)}">${x.n ? `<div class="bar" style="width:calc((100% - 34px) * ${x.n / max})"></div>` : ""}<span class="val">${x.n}</span></div>`;
   }).join("");
   // capacity per family: a meter per row against the 40% limit, filled by severity
-  $("capNote").textContent = `Cover in force per family against ${Math.round(st.familyShareMax * 100)}% of the reserve (${usd(st.reserve.usd)} of cover, ${st.reserve.hbar.toFixed(0)} HBAR at ${scaleName()}), as the quoting code computes it`;
+  $("capNote").textContent = `Cover in force per family against ${Math.round(st.familyShareMax * 100)}% of total capital: ${usd(st.reserve.totalUsd)} of cover, the free reserve (${st.reserve.hbar.toFixed(0)} HBAR at ${scaleName()}) plus the caps held in open policies, as the quoting code computes it`;
   $("capChart").innerHTML = st.families.length ? st.families.map((f) => {
     const r = f.limitUsd > 0 ? f.usedUsd / f.limitUsd : 0;
     const pc = r * 100 < 1 && r > 0 ? (r * 100).toFixed(2) : Math.round(r * 100);
