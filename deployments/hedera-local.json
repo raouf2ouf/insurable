@@ -8,47 +8,47 @@
   "buyers": {
     "btc-borrower": {
       "id": "0.0.1039",
-      "evm": "0xdfaa8a78e8b924b834e617ce863d05a5e2627ace"
+      "evm": "0xdec36c1ebccd100e2e361c060461ac05dd2b37ab"
     },
     "dao-treasury": {
       "id": "0.0.1040",
-      "evm": "0xa3064bd5b09181f78a0d91d00f91f42dd8d67859"
+      "evm": "0x88845937f6b16f3039da94d443ef849895e82ddf"
     },
     "founder": {
       "id": "0.0.1041",
-      "evm": "0x44fccbdfbbd459f8dcb173a6e143ff084ce0a22c"
+      "evm": "0xaff4b1576ff3f6765110e6417ea01b0c28ce7249"
     },
     "payroll": {
       "id": "0.0.1042",
-      "evm": "0xd31b1bede97dc6cc23f5d5d4f8a013300acd72b1"
+      "evm": "0x3032ea057b7b46e0928706b1518792b2dfb73acb"
     },
     "vault-lender": {
       "id": "0.0.1043",
-      "evm": "0x3dd7b9df5fb2bfaa65db92449c8d68778a83558a"
+      "evm": "0x477f5079bb84c623247fba5e297f97572953b8ba"
     },
     "staker": {
       "id": "0.0.1044",
-      "evm": "0xd514f8092ed481de047365947c29badcf3e71625"
+      "evm": "0x6fe2176da9b40fed00c499cc0dfe44f9a65b63d0"
     },
     "token-founder": {
       "id": "0.0.1045",
-      "evm": "0x2bc2349576563d6ea3aa1e1016527d7a1e96d748"
+      "evm": "0x69c2963e41a051a1142a640e1aded15933ba1689"
     },
     "farmer": {
       "id": "0.0.1046",
-      "evm": "0xd6e9004d9ed7f520fca9a4ada86f36ded8e06dc6"
+      "evm": "0x57736b0927584b8bdb714f46a8e9a2cc60bb1831"
     },
     "market-maker": {
       "id": "0.0.1047",
-      "evm": "0x06962e05691fc13a71cd55f9e11964c97d7fa4cb"
+      "evm": "0x00d123292fa064ac90875cbaf9c5d4308cc62a97"
     },
     "oracle-user": {
       "id": "0.0.1048",
-      "evm": "0xedc4de118fb7c585ac2eb21db8e4908bcdb6f018"
+      "evm": "0x01e9609d790eb378aeca688dfb43b143f7b8cc47"
     },
     "hot-wallet": {
       "id": "0.0.1049",
-      "evm": "0xa66455a73c1f3987b82de609259eca6a7a554d10"
+      "evm": "0xbe0fc44568c9292aab200ad21a6859cae68a177d"
     }
   },
   "identity": {
