@@ -566,7 +566,7 @@ function renderBoardRecorded(board) {
   el.innerHTML += latest.map(([b, r]) => mapRow(b.name, b.request, recordedLane(r))).join("");
   $("cards").innerHTML = latest.map(([b, r]) => {
     const what = r.verdict === "quote" ? `${esc(r.product ?? "")}: ${usd(r.coverUsd)} of cover for ${usd(r.premiumUsd)}${r.serial !== undefined ? `, policy #${r.serial}${r.via === "transfer" ? " (plain transfer)" : r.via ? " over x402" : ""}` : ""}` : `refused at ${esc(STOP_LABEL[r.stoppedAt] ?? r.stoppedAt)}`;
-    return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(b.request)}"</div><div>${esc(r.outcome)} · ${what}</div><div class="dim">${link(r.link, `HCS #${r.seq}`)}</div></div>`;
+    return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(r.request || b.request)}"</div><div>${esc(r.outcome)} · ${what}</div><div class="dim">${link(r.link, `HCS #${r.seq}`)}</div></div>`;
   }).join("");
 }
 
