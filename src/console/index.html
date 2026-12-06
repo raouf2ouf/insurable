@@ -121,6 +121,10 @@ h2 .dim{font-weight:500}
 /* board */
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .toolbar .dim{font-size:13.5px}
+.toolbar .postnote{font-size:13.5px;color:var(--amber);font-weight:600}
+.toolbar .btn:disabled{opacity:.45;cursor:not-allowed}
+.rec{font-size:13.5px;color:var(--dim);margin:0 0 10px}.rec b{color:var(--ink)}
+.chip.pub{color:var(--amber)}
 .asked{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:8px 28px;align-items:start;border:1px solid var(--edge);border-radius:10px;padding:12px 16px;margin:2px 0 14px}
 .asked h4{margin:0 0 6px;font:800 15px "Figtree";color:var(--ink)}
 .asked .words{font-size:15.5px;line-height:1.45;color:var(--ink);margin:0}
@@ -400,7 +404,7 @@ function laneOf(id) { if (!lanes.has(id)) lanes.set(id, newLane()); return lanes
 
 function advance(L, e) {
   const t = e.title || "";
-  if (e.kind === "buyer" && (t.includes(" asks: ") || t.startsWith("you ask: "))) { const fresh = newLane(); fresh.req = e.detail?.request ?? t.split(/ asks: | ask: /)[1]?.replace(/^"|"$/g, ""); if (t.startsWith("outside agent ")) fresh.outside = true; Object.assign(L, fresh); L.st[0] = "now"; return; }
+  if (e.kind === "buyer" && (t.includes(" asks: ") || t.startsWith("you ask: "))) { const fresh = newLane(); fresh.req = e.detail?.hidden ? (e.lane === mine ? mineWords : "") : e.detail?.request ?? t.split(/ asks: | ask: /)[1]?.replace(/^"|"$/g, ""); if (e.detail?.hidden) fresh.hidden = e.lane !== mine; if (t.startsWith("outside agent ")) fresh.outside = true; Object.assign(L, fresh); L.st[0] = "now"; return; }
   if (e.kind === "model" && L.st[0] !== "pass") { L.st[0] = "pass"; L.at = 1; }
   if (e.kind === "check") {
     const name = (e.detail?.name) || t.replace(/^(pass|FAIL): /, "");
@@ -509,9 +513,36 @@ function mapRow(who, sub, L) {
 }
 
 // ------------------------------------------------------------ the board
+// ------------------------------------------------------------ the public site
+// Buttons that write policies or pay claims from our accounts are off; their tabs show the recorded run from the HCS log.
+let recorded = null; // /api/ledger, read once on the public site
+function applyPublic() {
+  if (!state?.public?.on) return;
+  for (const [sel, why] of [["[data-post=\"/api/demo/board\"]", "off on the public site"], ["[data-post=\"/api/demo/depeg/claim\"]", "off on the public site"]]) {
+    const b = document.querySelector(sel); if (!b || b.dataset.off) continue;
+    b.dataset.off = "1"; b.disabled = true; b.textContent += ` (${why})`;
+  }
+  if (!recorded) fetch("/api/ledger").then((r) => r.json()).then((j) => { recorded = j; renderBoard(); renderClaimRecorded(); }).catch(() => {});
+}
+function recordedLane(r) {
+  const L = laneFromRow(r);
+  L.quote = { coverUsd: r.coverUsd, premiumUsd: r.premiumUsd, checks: Object.entries(r.checks ?? {}).map(([name, pass]) => ({ name, pass })) };
+  if (r.outcome === "walked away") L.walked = true;
+  return L;
+}
+function renderClaimRecorded() {
+  if (!state?.public?.on || !recorded) return;
+  const c = recorded.stats?.claimList?.[recorded.stats.claimList.length - 1];
+  let el = $("tab-claim").querySelector(".rec");
+  if (!el) { el = document.createElement("p"); el.className = "rec"; $("tab-claim").querySelector(".toolbar").after(el); }
+  el.innerHTML = `<b>Public site:</b> this replay pays out a live policy from the agent's account, so it is off here. ` +
+    (c ? `Recorded on ${esc(recorded.network)}: policy #${c.serial} paid its claim ${link(c.link, "on HCS")}; the ledger (All requests) lists it.` : "No recorded claim yet.");
+}
 function renderBoard() {
   if (!state) return;
   const board = state.buyers.filter((b) => b.board);
+  const live = board.some((b) => laneOf(b.handle).st[0] !== "todo");
+  if (state.public?.on && !live) return renderBoardRecorded(board);
   const el = $("boardMap"); mapHeader(el, "outcome");
   el.innerHTML += board.map((b) => mapRow(b.name, laneOf(b.handle).req || b.request, laneOf(b.handle))).join("");
   $("cards").innerHTML = board.filter((b) => laneOf(b.handle).quote).map((b) => {
@@ -520,6 +551,22 @@ function renderBoard() {
       ? `<div><b>${esc(q.recipe?.title)}</b></div><div class="dim">${usd(q.coverUsd)}${q.requestedCoverUsd > q.coverUsd ? ` of ${usd(q.requestedCoverUsd)} asked` : ""} · ${q.recipe?.termDays} days · premium ${usd(q.premiumUsd)} · ${q.backtest ? `${q.backtest.hits} of ${q.backtest.windows.toLocaleString("en-US")} past windows paid` : ""}${q.composed ? " · new recipe, starts small" : ""}</div>${q.paysWhen ? `<div class="pays">${esc(q.paysWhen)}</div>` : ""}`
       : `<div>${esc(q.counter?.reply)}</div>${q.counter?.alternative ? `<div style="color:var(--green-ink)">Can write instead: ${esc(q.counter.alternative)}</div>` : ""}`;
     return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(b.request)}"</div>${body}</div>`;
+  }).join("");
+}
+
+function renderBoardRecorded(board) {
+  const el = $("boardMap"); mapHeader(el, "outcome");
+  const rows = recorded?.rows ?? [];
+  const latest = board.map((b) => [b, rows.find((r) => r.lane === b.handle && r.who === "ours")]).filter(([, r]) => r);
+  let note = $("tab-board").querySelector(".rec");
+  if (!note) { note = document.createElement("p"); note.className = "rec"; $("tab-board").querySelector(".toolbar").after(note); }
+  if (!latest.length) { note.innerHTML = `<b>Public site:</b> the live run writes policies from our accounts, so it is off here. ${recorded ? "No recorded run on this network yet." : "Reading the recorded run…"}`; $("cards").innerHTML = ""; return; }
+  const at = latest.map(([, r]) => r.at).sort().pop(), d = new Date(at);
+  note.innerHTML = `<b>Recorded run</b>, ${esc(d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }))} ${esc(d.toTimeString().slice(0, 5))}, Hedera ${esc(recorded.network)}: each agent's latest request, read from the HCS log. The live run writes policies from our accounts, so it is off on the public site.`;
+  el.innerHTML += latest.map(([b, r]) => mapRow(b.name, b.request, recordedLane(r))).join("");
+  $("cards").innerHTML = latest.map(([b, r]) => {
+    const what = r.verdict === "quote" ? `${esc(r.product ?? "")}: ${usd(r.coverUsd)} of cover for ${usd(r.premiumUsd)}${r.serial !== undefined ? `, policy #${r.serial}${r.via === "transfer" ? " (plain transfer)" : r.via ? " over x402" : ""}` : ""}` : `refused at ${esc(STOP_LABEL[r.stoppedAt] ?? r.stoppedAt)}`;
+    return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(b.request)}"</div><div>${esc(r.outcome)} · ${what}</div><div class="dim">${link(r.link, `HCS #${r.seq}`)}</div></div>`;
   }).join("");
 }
 
@@ -643,10 +690,12 @@ async function loadState() {
   const ns = t["net-saving-usd"], cp = t["claim-paid"];
   const rep = [cp ? `${cp.count} claim${cp.count === 1 ? "" : "s"} paid` : "", ns ? `latest rescue saved a borrower ${usd(ns.last)}${ns.count > 1 ? ` (${ns.count} rescues rated, mean ${usd(ns.mean)})` : ""}` : ""].filter(Boolean).join(", ") || "no feedback yet";
   $("chips").innerHTML = `<span class="chip" title="reserve ${state.reserve.hbar.toFixed(0)} HBAR (${scaled(state.reserve.hbar)})">Hedera ${state.network === "local" ? "local node" : "testnet"}</span>` +
+    (state.public?.on ? `<span class="chip pub" title="${esc(`Public site: ${state.public.modelCallsLeft} of ${state.public.modelCallsPerDay} model calls left today (resets 00:00 UTC). Buttons that would write policies from our accounts show recorded runs. Strangers' words are hidden.`)}">Public demo</span>` : "") +
     (i ? `<span class="chip rep"><a href="${esc(i.links.identity)}" target="_blank" rel="noopener">ERC-8004 agent #${i.agentId}</a> · ${esc(rep)}</span>` : "");
   $("topic").innerHTML = `· <a href="${esc(state.hedera.topicLink)}" target="_blank" rel="noopener" title="HashScan opens the topic on its Summary tab; the messages are under Messages. Each entry here links to its own message transaction.">topic ${esc(state.hedera.topic)}</a>`;
   $("scale").textContent = `Reserve ${state.reserve.hbar.toFixed(0)} HBAR. Play money, ${scaleRule()} ($1 of cover is reserved as ${state.moneyScale} USD of HBAR). Prices, history and the loan are real. Model: ${state.model}.`;
   $("limits").innerHTML = `<li><b>Limits the model can't touch</b></li><li>The rescue acts only at 80% LTV or above and must end between 68% and 76%; fee at most 0.5%; each sale within 3% of the oracle</li><li>One reviewed policy contract; each policy holds its whole cap; at most 40% of total capital per trigger family; one open policy per loan</li><li>New products start at $2,500 per policy and double per clean settlement on HCS</li><li>The model picks a loading from 1.2× to 3.0× (at least 1.5× for new products); code clamps it</li>`;
+  applyPublic();
   renderBoard(); renderLoanMap();
   const ld = state.book?.find((p) => p.buyer === "dao-treasury" && p.status === "active");
   if (ledgerData && !$("tab-ledger").hidden) renderLedger();
@@ -661,16 +710,24 @@ document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click
   drawLine(mine ? laneOf(mine) : null); drawChart();
   if (b.dataset.tab === "ledger") loadLedger();
 }));
-document.querySelectorAll("[data-post]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await fetch(b.dataset.post, { method: "POST" }).catch(() => {}); setTimeout(() => { b.disabled = false; }, 3000); }));
+document.querySelectorAll("[data-post]").forEach((b) => b.addEventListener("click", async () => {
+  b.disabled = true;
+  const r = await postJson(b.dataset.post).catch(() => null);
+  // a refusal (public site: off, busy or resting) is said next to the button
+  let note = b.parentElement.querySelector(".postnote");
+  if (r && !r.ok) { if (!note) { note = document.createElement("span"); note.className = "postnote"; b.after(note); } note.textContent = r.j.error ?? `refused (${r.status})`; setTimeout(() => note.remove(), 10000); }
+  setTimeout(() => { if (!b.dataset.off) b.disabled = false; }, 3000);
+}));
 
 // ------------------------------------------------------------ asking
 let session = "";
 try { session = localStorage.getItem("insurable-session") || ""; if (!session) { session = Math.random().toString(36).slice(2, 12); localStorage.setItem("insurable-session", session); } } catch { session = Math.random().toString(36).slice(2, 12); }
 let mine = null; // this page's current lane
+let mineWords = ""; // what this page asked (the public site does not echo people's words back over the stream)
 $("examples").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") { $("q").value = e.target.textContent; $("q").focus(); } });
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
 $("askBtn").addEventListener("click", ask);
-async function refreshLeft() { try { const j = await (await fetch(`/api/limits?session=${session}`)).json(); $("left").textContent = `free · ${j.left} left this hour`; } catch {} }
+async function refreshLeft() { try { const j = await (await fetch(`/api/limits?session=${session}`)).json(); $("left").textContent = `free · ${j.left} left this hour${j.public?.on ? ` · ${j.public.modelCallsLeft} model calls left today on this site` : ""}`; } catch {} }
 async function ask() {
   const request = $("q").value.trim();
   $("askNote").textContent = "";
@@ -679,7 +736,7 @@ async function ask() {
   const r = await postJson("/api/ask", { request, session, account: wallet?.account });
   $("askBtn").disabled = false;
   if (!r.ok) { $("askNote").textContent = r.j.error ?? "The request was not accepted."; return; }
-  mine = r.j.lane; payState = null; xfer = null;
+  mine = r.j.lane; mineWords = request; payState = null; xfer = null;
   $("found").innerHTML = "";
   $("ticket").innerHTML = `<div class="waiting"><span class="spin"></span>The agent is reading your request. A quote takes about a minute: it researches the history before it prices.</div>`;
   refreshLeft();
@@ -988,20 +1045,20 @@ function renderLedger() {
   const rows = [...live, ...d.rows].filter((r) => ledgerWho === "all" || r.who === ledgerWho);
   const head = `<div class="h">When</div><div class="h">Who</div><div class="h">Their words</div><div class="h">On the line</div><div class="h">Outcome</div><div class="h" style="text-align:right">Cover · premium</div>`;
   $("reqs").innerHTML = head + (rows.length ? rows.slice(0, 200).map((r) => {
-    if (r.live) return `<div class="t live">now</div><div class="live">${whoCell(r.who, r.name, null, r.lane)}</div><div class="q live">${esc(r.request || "")}</div><div class="ml live">${miniLine(r.L)}</div><div class="o live" style="color:var(--amber)">On the line<small>${esc(STATIONS[r.L.at]?.n ?? "")}</small></div><div class="m live"></div>`;
+    if (r.live) return `<div class="t live">now</div><div class="live">${whoCell(r.who, r.name, null, r.lane)}</div><div class="q live${r.L.hidden ? " none" : ""}">${r.L.hidden ? "words hidden on the public site" : esc(r.request || "")}</div><div class="ml live">${miniLine(r.L)}</div><div class="o live" style="color:var(--amber)">On the line<small>${esc(STATIONS[r.L.at]?.n ?? "")}</small></div><div class="m live"></div>`;
     const [cls, label] = OUT[r.outcome] ?? ["w", r.outcome];
     const why = r.outcome === "refused" ? (STOP_LABEL[r.stoppedAt] ?? r.stoppedAt) : r.serial !== undefined ? `#${r.serial}${r.via === "transfer" ? " · plain transfer" : r.via ? " · x402" : ""}` : r.product ?? "";
     // rows whose words were not stored at the time (older decisions) take one compact line, so rows with words lead
-    if (r.words !== "stored") {
+    if (r.words !== "stored" && r.words !== "hidden") {
       const day = new Date(r.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }), time = new Date(r.at).toTimeString().slice(0, 5);
       const tag = r.who === "ours" ? "ours" : r.who === "person" ? "person" : "outside agent";
       return `<div class="t s" title="${esc(`${day} ${time}`)}"><a href="${esc(r.link ?? "#")}" target="_blank" rel="noopener">#${r.seq}</a></div>` +
         `<div class="s who" title="${esc(`${r.name}${r.account ? ` · ${r.account}` : ""}`)}"><b>${esc(r.name)}</b> <span class="tag ${r.who}">${tag}</span></div>` +
-        (r.request ? `<div class="s q" title="${esc(`${r.request} (its standing request)`)}">${esc(r.request)}</div>` : `<div class="s q none">words not stored</div>`) + `<div class="s ml">${miniLine(laneFromRow(r))}</div>` +
+        (r.request ? `<div class="s q" title="${esc(`${r.request} (its standing request)`)}">${esc(r.request)}</div>` : `<div class="s q none">${r.words === "hidden" ? "words hidden on the public site" : "words not stored"}</div>`) + `<div class="s ml">${miniLine(laneFromRow(r))}</div>` +
         `<div class="s o out ${cls}" title="${esc(`${label}: ${why}`)}">${esc(label)} <small>${esc(why)}</small></div>` +
         `<div class="s m">${r.coverUsd ? usd(r.coverUsd) : "—"}${r.premiumUsd !== undefined ? ` <small>${usd(r.premiumUsd)}</small>` : ""}</div>`;
     }
-    const words = r.request ? `${esc(r.request)}${r.words === "standing request" ? ` <small>(its standing request)</small>` : ""}` : "words not stored (asked before this view existed)";
+    const words = r.request ? `${esc(r.request)}${r.words === "standing request" ? ` <small>(its standing request)</small>` : ""}` : r.words === "hidden" ? "words hidden on the public site" : "words not stored (asked before this view existed)";
     return `<div class="t">${esc(new Date(r.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }))}<br>${esc(new Date(r.at).toTimeString().slice(0, 5))}<br><a href="${esc(r.link ?? "#")}" target="_blank" rel="noopener">#${r.seq}</a></div>` +
       `<div>${whoCell(r.who, r.name, r.account, r.lane)}</div><div class="q${r.request ? "" : " none"}">${words}</div><div class="ml">${miniLine(laneFromRow(r))}</div>` +
       `<div class="o out ${cls}">${esc(label)}<small>${esc(why)}</small></div>` +
