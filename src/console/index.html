@@ -550,7 +550,7 @@ function renderBoard() {
     const body = q.verdict === "quote"
       ? `<div><b>${esc(q.recipe?.title)}</b></div><div class="dim">${usd(q.coverUsd)}${q.requestedCoverUsd > q.coverUsd ? ` of ${usd(q.requestedCoverUsd)} asked` : ""} · ${q.recipe?.termDays} days · premium ${usd(q.premiumUsd)} · ${q.backtest ? `${q.backtest.hits} of ${q.backtest.windows.toLocaleString("en-US")} past windows paid` : ""}${q.composed ? " · new recipe, starts small" : ""}</div>${q.paysWhen ? `<div class="pays">${esc(q.paysWhen)}</div>` : ""}`
       : `<div>${esc(q.counter?.reply)}</div>${q.counter?.alternative ? `<div style="color:var(--green-ink)">Can write instead: ${esc(q.counter.alternative)}</div>` : ""}`;
-    return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(b.request)}"</div>${body}</div>`;
+    return `<div class="card"><div class="t">${esc(b.name)}</div><div class="q">"${esc(L.req || b.request)}"</div>${body}</div>`;
   }).join("");
 }
 
