@@ -4,6 +4,8 @@
 
 An AI underwriter agent: when the answer is yes, it writes the cover itself, with a trigger anyone can read, a price and a limit; when it is no, it names the check that failed.
 
+**Try it:** [insurable.ifys.fun](https://insurable.ifys.fun), on Hedera testnet. Ask for cover in your own words and pay from a testnet wallet. The hosted copy caps model calls per day, and its Ten buyers and Depeg claim tabs show recorded runs ([details](#hosted-in-docker-public1)).
+
 ### The measured result
 
 A real Morpho Blue loan on Base (17.3 cbBTC against 758k USDC) was **liquidated on 2026-12-03 at 12:55:28 UTC for a $33,234 penalty.** We replayed that day's 213 real Chainlink rounds on a fork of Base mainnet, this time with the agent's cover:
