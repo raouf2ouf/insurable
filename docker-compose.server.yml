@@ -1,0 +1,10 @@
+# Box only (/opt/insurable): joins the shared nginx's network, reachable as http://insurable:4402.
+# docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
+services:
+  insurable:
+    networks:
+      ifys_default:
+        aliases: [insurable]
+networks:
+  ifys_default:
+    external: true

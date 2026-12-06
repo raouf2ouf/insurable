@@ -1,0 +1,21 @@
+# Insurable, hosted: the agent on Hedera testnet, public mode (PUBLIC=1). No port is published here: on the box the shared
+# nginx reaches it on the docker network (docker-compose.server.yml); to try it on a laptop add docker-compose.local.yml.
+#   .env    mounted read-only, never baked in (see the report for the names it needs)
+#   .state  the agent's state: agent/keeper/buyer keys, the book, the stored requests, the public-site counters
+services:
+  insurable:
+    build: .
+    image: insurable:latest
+    restart: unless-stopped
+    environment:
+      NETWORK: testnet
+      MODEL_BACKEND: api
+      PUBLIC: "1"
+      HOST: 0.0.0.0
+      PORT: "4402"
+      # the proxy whose X-Forwarded-For is trusted for rate limits (the docker network's subnet on the box)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      MODEL_CALLS_PER_DAY: ${MODEL_CALLS_PER_DAY:-60}
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./.state:/app/.state

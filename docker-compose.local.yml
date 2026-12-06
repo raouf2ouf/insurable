@@ -1,0 +1,6 @@
+# Laptop only: publish the app on 127.0.0.1:${INSURABLE_PORT:-4410}.
+# docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  insurable:
+    ports:
+      - "127.0.0.1:${INSURABLE_PORT:-4410}:4402"

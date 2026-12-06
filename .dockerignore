@@ -1,0 +1,14 @@
+# never in the image: secrets, state, local builds
+.env
+.env.*
+.state
+node_modules
+contracts/out
+contracts/cache
+contracts/broadcast
+cache
+out
+.git
+docs
+test
+*.md

@@ -235,6 +235,21 @@ The console has five tabs:
 | `MONEY_SCALE` | Play-money scale from USD cover to HBAR reserved (default 0.0001 local, 0.00005 testnet) |
 | `WALLETCONNECT_PROJECT_ID` | Reown project id for wallets on testnet; without it the page offers only the plain transfer |
 | `ASK_PER_SESSION_HOUR`, `ASK_PER_IP_HOUR`, `ASK_PER_ACCOUNT_HOUR`, `ASK_GLOBAL_HOUR`, `ASK_CONCURRENT` | Limits on the Ask tab (defaults 6, 12, 6, 60 an hour, 2 at once) |
+| `PUBLIC` | `1` for a hosted copy strangers can use (see below) |
+| `MODEL_CALLS_PER_DAY`, `REPLAY_COOLDOWN_S`, `RATING_MIN_INTERVAL_S`, `HIDE_OUTSIDE_WORDS` | Public mode: model calls a day for everyone (default 60), rest between loan replays (180 s), least time between replay ratings (3600 s), `0` to show strangers' words |
+| `TRUSTED_PROXIES` | IPs or IPv4 CIDRs of the reverse proxy; `X-Forwarded-For` is read only from them |
+
+### Hosted, in Docker (`PUBLIC=1`)
+
+`Dockerfile` and `docker-compose.yml` run the agent on Hedera testnet with anvil inside for the Base fork. `.env` and `.state/` (the agent, keeper and buyer keys, the book) are mounted at run time, never built into the image. On a laptop: `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build` (port 4410). A server joins its reverse proxy's network with `docker-compose.server.yml`.
+
+Public mode (`src/public.ts`) is for strangers:
+- Model calls are capped per day for everyone, on top of the Ask limits.
+- The ten-buyer run and the depeg claim are off, and their tabs show the recorded run from the HCS log. Both would write policies or pay a claim from our accounts.
+- Button 1 only reads the policy the borrower's agent holds.
+- The loan replay runs one at a time with a rest between runs, and sends its ERC-8004 rating at most once an hour.
+- People's and outside agents' words are hidden; rows and outcomes stay.
+- Asking and paying from your own wallet stays on.
 
 ## Real vs simulated
 
