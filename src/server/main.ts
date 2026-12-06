@@ -257,6 +257,34 @@ const server = createServer(async (req, res) => {
         return { lane: "book", kind: "hcs", title: `HCS #${m.sequence_number}: ${detail.t}`, detail, at: Math.round(Number(m.consensus_timestamp) * 1000), link: id ? txLink(`${id.account_id}@${id.transaction_valid_start}`) : undefined };
       }));
     }
+    const pm = url.pathname.match(/^\/api\/policy\/(\d+)\/payment$/);
+    if (req.method === "GET" && pm) {
+      // how a held policy was paid, from its own HCS entries ("bound", then "premium"): the loan tab shows the agent's x402
+      // payment for a policy it already holds. Read-only, from the mirror node, newest first, at most 10 pages.
+      type Msg = { sequence_number: number; message: string; chunk_info?: { initial_transaction_id?: { account_id: string; transaction_valid_start: string } } };
+      const serial = Number(pm[1]);
+      const found: Record<string, { seq: number; link?: string; d: Record<string, unknown> }> = {};
+      let path: string | null = `/topics/${loadDeployment().topic}/messages?order=desc&limit=100`;
+      for (let i = 0; path && i < 10 && !(found.bound && found.premium); i++) {
+        const r: { messages: Msg[]; links?: { next?: string | null } } = await mirror<{ messages: Msg[]; links?: { next?: string | null } }>(path).catch(() => ({ messages: [] }));
+        for (const m of r.messages) {
+          let d: Record<string, unknown>; try { d = JSON.parse(Buffer.from(m.message, "base64").toString("utf8")); } catch { continue; }
+          if ((d.t === "bound" || d.t === "premium") && d.serial === serial && !found[d.t as string]) {
+            const id = m.chunk_info?.initial_transaction_id;
+            found[d.t as string] = { seq: m.sequence_number, link: id ? txLink(`${id.account_id}@${id.transaction_valid_start}`) : undefined, d };
+          }
+        }
+        path = r.links?.next ? r.links.next.replace(/^\/api\/v1/, "") : null;
+      }
+      const b = found.bound, p = found.premium;
+      if (!b) return json(res, 404, { error: `no HCS bound entry for policy #${serial}` });
+      const tx = (p?.d.paymentTx ?? b.d.paymentTx) as string | null | undefined;
+      return json(res, 200, {
+        serial, via: b.d.via ?? "x402", payer: b.d.payer, payTo: party("agent").id, facilitator: config.hedera.facilitator === "local" ? "local facilitator" : "Blocky402",
+        hbar: p ? Number(p.d.tinybars) / 1e8 : null, paymentTx: tx ? txLink(tx) : null,
+        hcs: { bound: { seq: b.seq, link: b.link }, premium: p ? { seq: p.seq, link: p.link } : null },
+      });
+    }
     const lm = url.pathname.match(/^\/api\/lane\/([\w-]+)$/);
     if (req.method === "GET" && lm) return json(res, 200, { quote: laneQuote.get(lm[1]) ?? null });
     const qm = url.pathname.match(/^\/api\/quote\/([\w-]+)$/);

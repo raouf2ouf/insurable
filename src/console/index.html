@@ -410,7 +410,10 @@ function advance(L, e) {
   if (e.kind === "bind" && t.includes("sent to")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "bound") { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; L.policy = e.detail; }
   if (e.kind === "buyer" && t.includes("walks away")) L.walked = true;
-  if (e.kind === "buyer" && t.includes(": already covered by #")) { L.covered = Number(t.match(/already covered by #(\d+)/)[1]); L.coveredPolicy = e.detail?.policy ?? null; L.error = null; }
+  if (e.kind === "buyer" && t.includes(": already covered by #")) { L.covered = Number(t.match(/already covered by #(\d+)/)[1]); L.coveredPolicy = e.detail?.policy ?? null; L.error = null;
+    // how that policy was paid, from its HCS bound/premium entries: the agent's x402 payment shows here, not only on HashScan
+    const sn = L.covered; L.coveredPay = null;
+    fetch(`/api/policy/${sn}/payment`).then((r) => r.ok ? r.json() : null).then((j) => { if (j && L.covered === sn) { L.coveredPay = j; renderLoanMap(); } }).catch(() => {}); }
   if (e.kind === "buyer" && t.includes("holds policy")) { L.st[9] = "pass"; L.st[10] = "pass"; L.at = 10; L.verdict = "bound"; }
   if (e.kind === "error") L.error = t;
 }
@@ -520,6 +523,13 @@ function renderLoanMap() {
   el.innerHTML += mapRow("BTC borrower's agent", "17.3 cbBTC against 758k USDC", L);
   const cp = L.covered && !L.quote ? L.coveredPolicy : null;
   if (cp) el.innerHTML += `<div class="paystrip pays"><b>Holds</b><span class="on">policy #${cp.serial}: ${usd(cp.coverUsd)} of loan cover until ${esc(String(cp.endsAt).slice(0, 10))}, bought for ${usd(cp.premiumUsd)}. One loss gets one policy, so the agent does not buy again; the replay rescues under #${cp.serial}.</span></div>`;
+  const hp = cp ? L.coveredPay : null;
+  if (hp) {
+    const hl = (h, label) => h?.link ? `<a href="${esc(h.link)}" target="_blank" rel="noopener">${label}</a>` : label;
+    el.innerHTML += hp.via === "x402"
+      ? `<div class="paystrip"><b>x402</b><span class="on">402: premium ${hp.hbar != null ? `${hp.hbar.toFixed(4)} HBAR` : ""} to ${esc(hp.payTo)} (the ${usd(cp.premiumUsd)} premium)</span><i>→</i><span class="on">signed by ${esc(hp.payer)}, verified</span><i>→</i><span class="on">policy #${hp.serial} written (${hl(hp.hcs.bound, `HCS #${hp.hcs.bound.seq}`)})</span><i>→</i><span class="on">settled by ${esc(hp.facilitator)}${hp.hcs.premium ? ` (${hl(hp.hcs.premium, `HCS #${hp.hcs.premium.seq}`)})` : ""}</span>${hp.paymentTx ? ` <a href="${esc(hp.paymentTx)}" target="_blank" rel="noopener">tx</a>` : ""}</div>`
+      : `<div class="paystrip"><b>Paid</b><span class="on">by plain transfer from ${esc(hp.payer)} (not x402), policy #${hp.serial} written (${hl(hp.hcs.bound, `HCS #${hp.hcs.bound.seq}`)})</span>${hp.paymentTx ? ` <a href="${esc(hp.paymentTx)}" target="_blank" rel="noopener">tx</a>` : ""}</div>`;
+  }
   if (L.quote?.paysWhen && L.verdict !== "refuse") el.innerHTML += `<div class="paystrip pays"><b>Pays</b><span class="on">${esc(L.quote.paysWhen)}</span></div>`;
   const p = L.pay;
   if (p) {
