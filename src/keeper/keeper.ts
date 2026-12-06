@@ -3,7 +3,8 @@ import { encodeFunctionData, parseAbi, type Hex } from "viem";
 import { publish } from "../bus.js";
 import { config } from "../config.js";
 import { RESCUE } from "../underwriter/loan.js";
-import { authorizeAsBorrower, borrowerEquity, executeRescue, loadRounds, loanPosition, ltvBps, planRescue, pushRound, setCover, setupLoanDemo, startFork, tryOutsideLiquidation, type LoanDemo } from "./fork.js";
+import { authorizeAsBorrower, borrowerEquity, executeRescue, loadRounds, loanPosition, ltvBps, planRescue, pushRound, revertFork, setCover, setupLoanDemo, snapshotFork, startFork, tryOutsideLiquidation, type LoanDemo } from "./fork.js";
+import { mayRate } from "../public.js";
 import { hcs, hederaEvmLink, short } from "../underwriter/bind.js";
 import { binance } from "../data/sources.js";
 import { artifact, hederaClients, hederaEvm } from "../evm/chains.js";
@@ -60,10 +61,14 @@ export async function bindLoan(serial: number, termDays: number) {
   publish({ lane, kind: "bind", chain: "base-fork", title: `borrower authorized rescue contract ${short(d.rescue)} in Morpho (signature simulated on the fork)`, detail: { tx: a } });
   const s = await setCover(d.rescue, serial, termDays);
   coverSerial = serial;
+  forkSnapshot = null; // a new rescue right: the next replay starts from here
   publish({ lane, kind: "bind", chain: "base-fork", title: `rescue right for policy #${serial} registered: act at ${RESCUE.triggerLtv}% LTV, end between ${RESCUE.minAfterLtv}% and ${RESCUE.maxAfterLtv}%, fee ${RESCUE.feeBps / 100}%, sale within ${RESCUE.maxSlippageBps / 100}% of the oracle`, detail: { tx: s }, link: forkLink(s) });
 }
 
 let replaying = false;
+export const isReplaying = () => replaying;
+// The fork as it stood before the first replay (rescue right registered, loan untouched): every later replay starts there again.
+let forkSnapshot: `0x${string}` | null = null;
 
 /**
  * Replays the real Chainlink rounds of 2026-12-03 and lets the keeper do its job. `paceMs`: delay between rounds on screen.
@@ -82,6 +87,8 @@ export async function replayLoan(paceMs = 120): Promise<void> {
       await bindLoan(p.serial, Math.max(1, Math.ceil((Date.parse(p.endsAt) - Date.now()) / 86_400_000)));
     }
     const serial = coverSerial!;
+    if (forkSnapshot) await revertFork(forkSnapshot);
+    forkSnapshot = await snapshotFork();
     const { rounds } = loadRounds();
     publish({ lane, kind: "keeper", chain: "base-fork", title: `replaying ${rounds.length} real Chainlink BTC/USD rounds, 09:38 to 12:55 UTC, under policy #${serial}` });
     let rescued = false;
@@ -123,7 +130,9 @@ export async function replayLoan(paceMs = 120): Promise<void> {
       const policy = (await book()).find((x) => x.serial === serial);
       const premiumUsd = Math.round(policy?.premiumUsd ?? 0); // whole dollars already for new policies; older book entries kept cents
       const net = PENALTY_USD - rescue.costUsd - premiumUsd;
-      await rateAgent(policy?.buyer ?? "btc-borrower", serial, {
+      const gate = mayRate(); // public site: at most one rating an hour
+      if (!gate.ok) publish({ lane, kind: "reputation", title: `ERC-8004 rating not sent: the public site sends at most one an hour (next after ${new Date(gate.nextAt).toISOString().slice(11, 16)} UTC). Net saving measured: $${net.toLocaleString("en-US")}` });
+      else await rateAgent(policy?.buyer ?? "btc-borrower", serial, {
         value: net, tag1: "net-saving-usd", tag2: "morpho-loan-rescue",
         say: `net saving $${net.toLocaleString("en-US")} (penalty $${PENALTY_USD.toLocaleString("en-US")} − rescue cost $${rescue.costUsd.toLocaleString("en-US")} − premium $${premiumUsd.toLocaleString("en-US")})`,
         extra: {

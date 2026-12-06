@@ -239,3 +239,7 @@ export async function tryOutsideLiquidation(): Promise<{ ok: boolean; reason: st
 }
 
 export { position as loanPosition };
+
+/** anvil snapshots: a replay can start again from the same fork state (a snapshot id is used up by its revert). */
+export const snapshotFork = () => test().snapshot();
+export async function revertFork(id: `0x${string}`) { await test().revert({ id }); }

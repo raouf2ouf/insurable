@@ -103,7 +103,7 @@ export type Outcome = "refused" | "not bought" | "walked away" | "written" | "re
 export interface Row {
   q: string; seq: number; at: string; link?: string;
   who: Who; lane: string; name: string; account?: string;
-  request: string | null; words: "stored" | "standing request" | null;
+  request: string | null; words: "stored" | "standing request" | "hidden" | null; // "hidden": the public site does not show strangers' words
   verdict: "quote" | "refuse"; checks: Record<string, boolean>; stoppedAt?: string;
   product?: string; coverUsd?: number; premiumUsd?: number;
   serial?: number; outcome: Outcome; premiumHbar?: number; via?: string;

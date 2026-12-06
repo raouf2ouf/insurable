@@ -5,6 +5,7 @@ import { zodToJsonSchema } from "./schema.js";
 import { config } from "../config.js";
 import { askCli } from "./cli.js";
 import { askApi } from "./api.js";
+import { spendModelCall } from "../public.js";
 
 export interface ModelCall<T extends z.ZodTypeAny> {
   /** what the call is for, for the log */
@@ -23,6 +24,7 @@ export interface ModelResult<T> {
 
 export async function ask<T extends z.ZodTypeAny>(call: ModelCall<T>): Promise<ModelResult<z.infer<T>>> {
   const json = zodToJsonSchema(call.schema);
+  spendModelCall(); // public site: counted against the day's budget before the call, refused when it is spent
   const t0 = Date.now();
   const raw = config.modelBackend === "api" ? await askApi(call.system, call.prompt, json) : await askCli(call.system, call.prompt, json);
   const parsed = call.schema.safeParse(raw);

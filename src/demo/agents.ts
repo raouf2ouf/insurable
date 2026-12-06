@@ -11,7 +11,8 @@ import type { BoundPolicy } from "../underwriter/book.js";
 
 const BASE = () => `http://127.0.0.1:${config.port}`;
 
-export async function runBuyer(handle: string): Promise<void> {
+/** `readOnly` (the public site): the agent only reports the policy it holds; it never asks or pays. */
+export async function runBuyer(handle: string, opts: { readOnly?: boolean } = {}): Promise<void> {
   const b = buyer(handle);
   const dep = loadDeployment();
   const acct = dep.buyers[handle];
@@ -25,6 +26,10 @@ export async function runBuyer(handle: string): Promise<void> {
       publish({ lane: handle, kind: "buyer", title: `${b.name}: already covered by #${held.serial} (until ${held.endsAt.slice(0, 10)}), so it does not buy again: one loss, one policy`, detail: { policy: held } });
       return;
     }
+  }
+  if (opts.readOnly) {
+    publish({ lane: handle, kind: "buyer", title: `${b.name}: holds no open policy on its loan, and on the public site it does not buy one (that would write a policy from our accounts)` });
+    return;
   }
   publish({ lane: handle, kind: "buyer", title: `${b.name} (${acct?.id}) asks: "${b.request}"` });
   const q = await (await fetch(`${BASE()}/api/quote`, { method: "POST", headers: { "content-type": "application/json", "x-insurable-demo": DEMO_TOKEN }, body: JSON.stringify({ buyer: handle, request: b.request, context: b.context }) })).json() as {

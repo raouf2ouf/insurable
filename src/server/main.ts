@@ -27,6 +27,8 @@ import { agentHedera } from "../underwriter/bind.js";
 import { walletBundle } from "../wallet/bundle.js";
 import { DEMO_TOKEN, askedFor, ledger, markAccount, markWalked, remember, type Who } from "./ledger.js";
 import type { Bound } from "../underwriter/bind.js";
+import { BUDGET_MESSAGE, HIDE_WORDS, PUBLIC, ipOf, modelCallsLeft, publicInfo, redactEvent, replayEnded, replayWaitS } from "../public.js";
+import { isReplaying } from "../keeper/keeper.js";
 
 const decisions = new Map<string, Decision>();
 const bound = new Set<string>();
@@ -139,9 +141,13 @@ const server = createServer(async (req, res) => {
       return res.end(ICON);
     }
     if (req.method === "GET" && url.pathname === "/api/events") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-      for (const e of past()) res.write(`data: ${JSON.stringify(e)}\n\n`);
-      const off = subscribe((e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+      // behind nginx and Cloudflare: no buffering, and a comment line every 25 s so idle streams are not cut
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
+      const beat = setInterval(() => res.write(": ping\n\n"), 25_000);
+      req.on("close", () => clearInterval(beat));
+      // public site: people's and outside agents' words are not sent to other viewers (src/public.ts)
+      for (const e of past()) res.write(`data: ${JSON.stringify(redactEvent(e))}\n\n`);
+      const off = subscribe((e) => res.write(`data: ${JSON.stringify(redactEvent(e))}\n\n`));
       req.on("close", off);
       return;
     }
@@ -160,6 +166,7 @@ const server = createServer(async (req, res) => {
           agent: party("agent").id, facilitator: config.hedera.facilitator === "local" ? "local facilitator" : "Blocky402",
           nodeAccountId: config.hedera.nodeAccountId ?? "0.0.3", limits: LIMITS,
         },
+        public: publicInfo(),
         reserve: await reserve(), book: await book(), buyers: BUYERS.map((b) => ({ handle: b.handle, name: b.name, request: b.request, board: b.board, account: dep.buyers[b.handle]?.id })),
       });
     }
@@ -174,6 +181,17 @@ const server = createServer(async (req, res) => {
       // our demo agents carry this process's token; any other caller is an outside agent, whatever handle it sends
       const who: Who = req.headers["x-insurable-demo"] === DEMO_TOKEN ? "ours" : "outside";
       const handle = String(b.buyer ?? "anonymous").slice(0, 60), request = String(b.request ?? "");
+      if (PUBLIC && who === "outside") {
+        // the public site: outside agents share the people's limits (per caller, per IP, global) and the day's model budget
+        if (modelCallsLeft() < 1) return json(res, 429, { error: BUDGET_MESSAGE() });
+        const v = admit({ request, session: `agent:${handle}`, ip: ipOf(req) });
+        if (!v.ok) return json(res, v.status, { error: v.why, retryInS: v.retryInS });
+        started();
+        try {
+          publish({ lane: handle, kind: "buyer", title: `outside agent "${handle}" asks: "${request.slice(0, 300)}"`, detail: { request: request.slice(0, 600) } });
+          return json(res, 200, summary(await quote(handle, request, b.context as Record<string, unknown> | undefined, who)));
+        } finally { finished(); }
+      }
       if (who === "outside") publish({ lane: handle, kind: "buyer", title: `outside agent "${handle}" asks: "${request.slice(0, 300)}"`, detail: { request: request.slice(0, 600) } });
       const d = await quote(handle, request, b.context as Record<string, unknown> | undefined, who);
       return json(res, 200, summary(d));
@@ -231,7 +249,8 @@ const server = createServer(async (req, res) => {
       const request = String(b.request ?? "").trim();
       const session = String(b.session ?? "").replace(/[^\w-]/g, "").slice(0, 64) || "none";
       const account = typeof b.account === "string" && ACCOUNT_ID.test(b.account) ? b.account : undefined;
-      const v = admit({ request, session, ip: req.socket.remoteAddress ?? "?", account });
+      if (modelCallsLeft() < 1) return json(res, 429, { error: BUDGET_MESSAGE() });
+      const v = admit({ request, session, ip: ipOf(req), account });
       if (!v.ok) return json(res, v.status, { error: v.why, retryInS: v.retryInS });
       const lane = `you-${RUN}-${++personSeq}`;
       publish({ lane, kind: "buyer", title: `you ask: "${request}"`, detail: { request, account: account ?? null } });
@@ -243,9 +262,14 @@ const server = createServer(async (req, res) => {
       return json(res, 202, { lane, left: v.left });
     }
     if (req.method === "GET" && url.pathname === "/api/limits") {
-      return json(res, 200, { left: left(String(url.searchParams.get("session") ?? "none")), limits: LIMITS });
+      return json(res, 200, { left: left(String(url.searchParams.get("session") ?? "none")), limits: LIMITS, public: publicInfo() });
     }
-    if (req.method === "GET" && url.pathname === "/api/ledger") return json(res, 200, await ledger());
+    if (req.method === "GET" && url.pathname === "/api/ledger") {
+      const l = await ledger();
+      // public site: rows and outcomes stay, the words of people and outside agents do not
+      if (HIDE_WORDS) l.rows = l.rows.map((r) => (r.who === "ours" ? r : { ...r, request: null, words: r.words === "stored" ? "hidden" : r.words }));
+      return json(res, 200, l);
+    }
     if (req.method === "GET" && url.pathname === "/api/hcs/recent") {
       // the log as the mirror node has it, so the page shows history after a server restart (the event stream starts empty)
       type Msg = { sequence_number: number; consensus_timestamp: string; message: string; chunk_info?: { initial_transaction_id?: { account_id: string; transaction_valid_start: string } } };
@@ -281,7 +305,7 @@ const server = createServer(async (req, res) => {
       const tx = (p?.d.paymentTx ?? b.d.paymentTx) as string | null | undefined;
       // how it started: the request that wrote this policy, as its agent sent it (words from the local request store; the
       // body is what src/demo/agents.ts posts: buyer, request, context). No keys, no demo token.
-      const qid = String(b.d.q ?? ""), a = qid ? askedFor(qid) : undefined, ag = a ? BUYERS.find((x) => x.handle === a.lane) : undefined;
+      const qid = String(b.d.q ?? ""), a0 = qid ? askedFor(qid) : undefined, a = a0 && (!HIDE_WORDS || a0.who === "ours") ? a0 : undefined, ag = a ? BUYERS.find((x) => x.handle === a.lane) : undefined;
       const asked = a ? { quoteId: qid, at: a.at, who: a.who, request: a.request, endpoint: "/api/quote", body: ag ? { buyer: ag.handle, request: a.request, ...(ag.context ? { context: ag.context } : {}) } : null } : null;
       return json(res, 200, {
         serial, via: b.d.via ?? "x402", payer: b.d.payer, payTo: party("agent").id, facilitator: config.hedera.facilitator === "local" ? "local facilitator" : "Blocky402",
@@ -383,18 +407,25 @@ const server = createServer(async (req, res) => {
     }
     const dm = url.pathname.match(/^\/api\/demo\/buyer\/([\w-]+)$/);
     if (req.method === "POST" && dm) {
-      runBuyer(dm[1]).catch((e) => publish({ lane: dm[1], kind: "error", title: (e as Error).message }));
+      // public site: only the borrower's agent, and only to read the policy it holds (it never buys there)
+      if (PUBLIC && dm[1] !== "btc-borrower") return json(res, 403, { error: "off on the public site: our buyer agents would write policies from our accounts", recorded: true });
+      runBuyer(dm[1], { readOnly: PUBLIC }).catch((e) => publish({ lane: dm[1], kind: "error", title: (e as Error).message }));
       return json(res, 202, { started: dm[1] });
     }
     if (req.method === "POST" && url.pathname === "/api/demo/board") {
+      if (PUBLIC) return json(res, 403, { error: "off on the public site: the ten buyer agents would write policies from our accounts; the page shows the recorded run", recorded: true });
       for (const b of BUYERS.filter((x) => x.board)) runBuyer(b.handle).catch((e) => publish({ lane: b.handle, kind: "error", title: (e as Error).message }));
       return json(res, 202, { started: "board" });
     }
     if (req.method === "POST" && url.pathname === "/api/demo/loan/replay") {
-      replayLoan().catch((e) => publish({ lane: "keeper", kind: "error", title: (e as Error).message }));
+      if (isReplaying()) return json(res, 409, { error: "a replay is running: watch it, the next one can start when it ends" });
+      const wait = replayWaitS();
+      if (wait > 0) return json(res, 429, { error: `the replay rests between runs on the public site: next one in ${wait}s`, retryInS: wait });
+      replayLoan().catch((e) => publish({ lane: "keeper", kind: "error", title: (e as Error).message })).finally(() => replayEnded());
       return json(res, 202, { started: "replay" });
     }
     if (req.method === "POST" && url.pathname === "/api/demo/depeg/claim") {
+      if (PUBLIC) return json(res, 403, { error: "off on the public site: the claim pays out a live policy; the page shows the recorded claim", recorded: true });
       const p = (await book()).find((x) => x.buyer === "dao-treasury" && x.status === "active");
       if (!p) return json(res, 404, { error: "no active depeg policy" });
       replayDepegClaim(p.contract as `0x${string}`, p.serial, p.recipeId).catch((e) => publish({ lane: "keeper", kind: "error", title: (e as Error).message }));
@@ -412,8 +443,8 @@ subscribe((e) => {
   if (e.kind === "buyer" && /walks away/.test(e.title)) { const q = laneQuote.get(e.lane); if (q) markWalked(q); }
 });
 
-server.listen(config.port, async () => {
-  publish({ lane: "book", kind: "info", title: `underwriter up on :${config.port} (${config.network}; model ${config.modelBackend}:${config.model}; x402 facilitator ${config.hedera.facilitator})` });
+server.listen(config.port, process.env.HOST || undefined, async () => {
+  publish({ lane: "book", kind: "info", title: `underwriter up on :${config.port} (${config.network}; model ${config.modelBackend}:${config.model}; x402 facilitator ${config.hedera.facilitator}${PUBLIC ? "; public site" : ""})` });
   if (process.env.BASE_RPC_URL) {
     prepareLoanFork().catch((e) => publish({ lane: "keeper", kind: "error", title: `fork: ${(e as Error).message}` }));
   }
