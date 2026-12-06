@@ -42,6 +42,10 @@ export function remember(a: Asked) {
   load()[a.id] = { ...a, request: a.request.slice(0, 600) };
   save();
 }
+/** The words stored for one quote (local only, never on HCS). */
+export function askedFor(id: string): Asked | undefined {
+  return load()[id];
+}
 export function markWalked(id: string) {
   const s = load();
   if (s[id]) { s[id].walked = true; save(); }

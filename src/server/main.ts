@@ -25,7 +25,7 @@ import { sendHbar, mirror } from "../hedera/client.js";
 import { party } from "../hedera/accounts.js";
 import { agentHedera } from "../underwriter/bind.js";
 import { walletBundle } from "../wallet/bundle.js";
-import { DEMO_TOKEN, ledger, markAccount, markWalked, remember, type Who } from "./ledger.js";
+import { DEMO_TOKEN, askedFor, ledger, markAccount, markWalked, remember, type Who } from "./ledger.js";
 import type { Bound } from "../underwriter/bind.js";
 
 const decisions = new Map<string, Decision>();
@@ -279,10 +279,14 @@ const server = createServer(async (req, res) => {
       const b = found.bound, p = found.premium;
       if (!b) return json(res, 404, { error: `no HCS bound entry for policy #${serial}` });
       const tx = (p?.d.paymentTx ?? b.d.paymentTx) as string | null | undefined;
+      // how it started: the request that wrote this policy, as its agent sent it (words from the local request store; the
+      // body is what src/demo/agents.ts posts: buyer, request, context). No keys, no demo token.
+      const qid = String(b.d.q ?? ""), a = qid ? askedFor(qid) : undefined, ag = a ? BUYERS.find((x) => x.handle === a.lane) : undefined;
+      const asked = a ? { quoteId: qid, at: a.at, who: a.who, request: a.request, endpoint: "/api/quote", body: ag ? { buyer: ag.handle, request: a.request, ...(ag.context ? { context: ag.context } : {}) } : null } : null;
       return json(res, 200, {
         serial, via: b.d.via ?? "x402", payer: b.d.payer, payTo: party("agent").id, facilitator: config.hedera.facilitator === "local" ? "local facilitator" : "Blocky402",
         hbar: p ? Number(p.d.tinybars) / 1e8 : null, paymentTx: tx ? txLink(tx) : null,
-        hcs: { bound: { seq: b.seq, link: b.link }, premium: p ? { seq: p.seq, link: p.link } : null },
+        hcs: { bound: { seq: b.seq, link: b.link }, premium: p ? { seq: p.seq, link: p.link } : null }, asked,
       });
     }
     const lm = url.pathname.match(/^\/api\/lane\/([\w-]+)$/);
